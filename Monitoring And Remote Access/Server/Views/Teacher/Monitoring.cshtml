@@ -41,10 +41,10 @@
             </div>
             <div class="monitoring-tools">
                 <input type="search" id="gridSearch" aria-label="Filter workstations" class="form-control" placeholder="Search station or student…" />
-                <button class="btn btn-outline-primary" onclick="openWarning(true)"><i class="bi bi-megaphone me-1"></i>Warn all</button>
-                <button id="broadcastButton" class="btn btn-outline-warning" onclick="toggleBroadcast()"><i class="bi bi-broadcast me-1"></i>Broadcast screen</button>
-                <button class="btn btn-outline-emerald" onclick="bulkCommand('BulkLockStudents', 'lock')">Lock visible</button>
-                <button class="btn btn-outline-danger" onclick="bulkCommand('BulkForceLogoutStudents', 'log out')">Log out visible</button>
+                <button class="btn btn-outline-primary" onclick="openWarning(true)"><i class="bi bi-megaphone" aria-hidden="true"></i>Warn all</button>
+                <button id="broadcastButton" class="btn btn-outline-warning" onclick="toggleBroadcast()"><i class="bi bi-broadcast" aria-hidden="true"></i>Broadcast screen</button>
+                <button class="btn btn-outline-emerald" onclick="bulkCommand('BulkLockStudents', 'lock')"><i class="bi bi-lock" aria-hidden="true"></i>Lock visible</button>
+                <button class="btn btn-outline-danger" onclick="bulkCommand('BulkForceLogoutStudents', 'log out')"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out visible</button>
             </div>
             <div class="row g-3" id="workstationsGrid">
                 <div class="col-12 text-center py-5 text-muted" id="emptyState"><i class="bi bi-display display-5 d-block mb-3"></i><h5>Waiting for student PCs</h5><p class="small">Stations appear here when students connect to CAMS.</p></div>
@@ -55,8 +55,8 @@
         <aside class="monitoring-alerts" aria-labelledby="monitoringAlertsTitle">
             <div class="monitoring-panel-heading"><h5 id="monitoringAlertsTitle"><i class="bi bi-exclamation-triangle me-2"></i>Alerts</h5><a asp-action="Alerts" class="small">View history</a></div>
             <ul id="monitoringAlertFeed" class="list-unstyled" aria-live="polite"><li id="monitoringAlertsEmpty" class="text-muted small">No new alerts. Events received here will appear as they happen.</li></ul>
-            <div class="monitoring-panel-heading"><h5>Recent commands</h5></div>
-            <ul id="commandFeed" class="command-feed list-unstyled" aria-live="polite" aria-label="Recent workstation commands"></ul>
+            <div class="monitoring-panel-heading monitoring-alerts-divider"><h5><i class="bi bi-terminal me-2" aria-hidden="true"></i>Recent commands</h5></div>
+            <ul id="commandFeed" class="command-feed list-unstyled" aria-live="polite" aria-label="Recent workstation commands"><li id="commandFeedEmpty" class="text-muted small">No commands issued yet.</li></ul>
         </aside>
     </div>
 </section>

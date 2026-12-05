@@ -1,47 +1,130 @@
+@using System.Text.Json
+@using Server.Models
 @{
-    ViewData["Title"] = "My Classroom";
+    ViewData["Title"] = "Dashboard";
     Layout = "_TeacherLayout";
+
+    var charts = ViewBag.Charts as TeacherDashboardChartsViewModel;
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var lab = charts?.Lab;
 }
 
-<div class="mb-4 d-flex justify-content-between align-items-center">
+<div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div>
-        <h2 class="page-title mb-1">My Classroom</h2>
-        <p class="text-muted mb-0 small">Your running lab sessions, connected students and laboratory shortcuts</p>
+        <h2 class="page-title mb-1">Dashboard</h2>
+        <p class="text-muted mb-0 small">Classroom session status, live workstations, and key analytics</p>
     </div>
-    <div class="badge bg-success rounded-pill px-3 py-2 fs-6">
-        <i class="bi bi-broadcast me-1"></i> SignalR Hub Connected
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="/Teacher/Monitoring" class="btn btn-emerald rounded-pill px-3 btn-sm fw-semibold">
+            <i class="bi bi-camera-video-fill me-1" aria-hidden="true"></i> Open Live Grid
+        </a>
+        <a href="/Teacher/Sessions" class="cams-quick-pill">
+            <i class="bi bi-play-circle-fill" aria-hidden="true"></i> Sessions
+        </a>
+        <div class="badge bg-success rounded-pill px-3 py-2">
+            <i class="bi bi-broadcast me-1" aria-hidden="true"></i> SignalR Connected
+        </div>
     </div>
 </div>
 
-<!-- Metric Summary Cards -->
-<div class="row g-4 mb-4">
-    <div class="col-md-4">
-        <div class="metric-card metric-card-emerald d-flex justify-content-between align-items-center">
+@if (lab is not null)
+{
+    <partial name="~/Views/Shared/_LabSessionBanner.cshtml" model="lab" />
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" data-lab-status="@lab.Status" data-lab-elapsed="@lab.ElapsedSeconds">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <div class="metric-title">Running Lab Sessions</div>
+                <h5 class="fw-bold mb-1"><i class="bi bi-stopwatch me-2 text-emerald-700" aria-hidden="true"></i>Lab-Wide Session Control</h5>
+                <div class="text-muted small">
+                    @if (lab.IsOpen)
+                    {
+                        <span>@lab.RunningStudents running, @lab.PausedStudents paused.</span>
+                    }
+                    else
+                    {
+                        <span>No lab session open. Start one from <a href="/Teacher/Sessions" class="fw-semibold">Sessions</a> so students can sign in.</span>
+                    }
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" action="/Teacher/GlobalPauseSession" data-confirm-subject="All students &middot; All computers" data-confirm="Pause every active session? **Student PCs freeze behind a full-screen waiting message** until you resume." data-confirm-title="Pause all sessions" data-confirm-label="Pause PCs" data-confirm-variant="warning">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnTo" value="Dashboard" />
+                    <button class="btn btn-outline-warning rounded-pill px-3"><i class="bi bi-pause-fill me-1" aria-hidden="true"></i>Pause all</button>
+                </form>
+                <form method="post" action="/Teacher/GlobalStartSession" data-confirm-subject="All students &middot; All computers" data-confirm="Resume all paused sessions and **restore student access to their computers**?" data-confirm-title="Resume paused sessions" data-confirm-label="Resume" data-confirm-variant="success">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnTo" value="Dashboard" />
+                    <button class="btn btn-outline-success rounded-pill px-3"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Resume paused</button>
+                </form>
+                <form method="post" action="/Teacher/GlobalEndSession" data-confirm-subject="All students &middot; All computers" data-confirm="End all sessions and restart every connected student PC in 10 seconds? Open applications close and **unsaved work can be lost**." data-confirm-title="End sessions and restart PCs" data-confirm-label="End and restart PCs">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnTo" value="Dashboard" />
+                    <button class="btn btn-outline-danger rounded-pill px-3"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>End &amp; restart PCs</button>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Key Metric Summary -->
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-4">
+    <div class="col">
+        <div class="metric-card metric-card-emerald h-100 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="metric-title">Running Sessions</div>
                 <div class="metric-value text-success">@ViewBag.RunningSessions</div>
+                <div class="metric-note">@(charts is null ? "Active stations" : $"{charts.TotalSessions7Days} started in 7d")</div>
             </div>
             <div class="metric-icon-box bg-success text-white">
                 <i class="bi bi-play-circle-fill fs-3"></i>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="metric-card metric-card-active d-flex justify-content-between align-items-center">
+    <div class="col">
+        <div class="metric-card metric-card-active h-100 d-flex justify-content-between align-items-center">
             <div>
                 <div class="metric-title">Connected Students</div>
                 <div class="metric-value">@ViewBag.ActiveStudents</div>
+                <div class="metric-note">@(charts is null ? "Signed into lab" : $"of {charts.TotalWorkstationsCount} stations")</div>
             </div>
             <div class="metric-icon-box">
                 <i class="bi bi-people-fill fs-3"></i>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="metric-card d-flex justify-content-between align-items-center">
+    <div class="col">
+        <div class="metric-card metric-card-active h-100 d-flex justify-content-between align-items-center">
             <div>
-                <div class="metric-title">System Status</div>
-                <div class="metric-value fs-4 text-emerald-700 fw-bold">Active</div>
+                <div class="metric-title">Classes / Students</div>
+                <div class="metric-value">@(charts is null ? "0 / 0" : $"{charts.ActiveClassesCount} / {charts.TotalStudentsCount}")</div>
+                <div class="metric-note">Active classes &amp; students</div>
+            </div>
+            <div class="metric-icon-box">
+                <i class="bi bi-folder-fill fs-3"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="metric-card metric-card-active h-100 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="metric-title">Open Alerts</div>
+                <div class="metric-value @(charts is { OpenAlertGroupsCount: > 0 } ? "text-danger" : "")">@(charts?.OpenAlertGroupsCount ?? 0)</div>
+                <div class="metric-note">Unacknowledged groups</div>
+            </div>
+            <div class="metric-icon-box">
+                <i class="bi bi-exclamation-triangle-fill fs-3"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="metric-card h-100 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="metric-title">Lab Status</div>
+                <div class="metric-value fs-4 @(lab is { IsPaused: true } ? "text-warning" : "text-emerald-700") fw-bold">
+                    @(lab is { IsPaused: true } ? "Paused" : lab is { IsOpen: true } ? "Active" : "Ready")
+                </div>
+                <div class="metric-note">@(lab is { IsPaused: true } ? "PCs frozen" : lab is { IsOpen: true } ? "Session open" : "Monitoring ready")</div>
             </div>
             <div class="metric-icon-box">
                 <i class="bi bi-shield-check fs-3"></i>
@@ -50,108 +133,115 @@
     </div>
 </div>
 
-<!-- Quick Module Cards (pro Style) -->
-<h5 class="fw-bold mb-3 text-dark">Laboratory Operations</h5>
-<div class="row g-4">
-    <div class="col-md-4 col-sm-6">
-        <a href="/Teacher/Monitoring" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-camera-video-fill fs-3"></i>
-                    </div>
+@if (charts is not null)
+{
+    var minutesPayload = new
+    {
+        ariaLabel = "7-day classroom active and idle minutes chart",
+        labels = charts.SevenDayLabMinutes.Select(p => p.Label).ToArray(),
+        unit = "min",
+        series = new object[]
+        {
+            new { name = "Active Time", color = "#2F7D4F", values = charts.SevenDayLabMinutes.Select(p => p.Primary).ToArray() },
+            new { name = "Idle Time", color = "#D97706", values = charts.SevenDayLabMinutes.Select(p => p.Secondary).ToArray() }
+        },
+        extraSeries = new
+        {
+            name = "Sessions Started",
+            color = "#1D4ED8",
+            values = charts.SevenDayLabMinutes.Select(p => p.Tertiary).ToArray()
+        }
+    };
+
+    var stationPayload = new
+    {
+        ariaLabel = "Live workstation state distribution",
+        centerLabel = "Stations",
+        slices = charts.LiveWorkstationState.Select(s => new { label = s.Label, value = s.Value, color = s.Color, href = s.Href }).ToArray()
+    };
+
+    var alertPayload = new
+    {
+        ariaLabel = "Monitoring alert status breakdown",
+        centerLabel = "Groups",
+        slices = charts.AlertStatusBreakdown.Select(s => new { label = s.Label, value = s.Value, color = s.Color, href = s.Href }).ToArray()
+    };
+
+    var websitesPayload = new
+    {
+        unit = "hits",
+        emptyText = "No website activity recorded in the last 7 days.",
+        items = charts.TopWebsites.Select(w => new { label = w.Label, value = w.Value, note = w.Note, color = w.Color }).ToArray()
+    };
+
+    <!-- Primary Utilization & Live Station Charts -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <section class="cams-chart-card" aria-labelledby="teacherUtilHeading">
+                <div class="cams-chart-card-head">
                     <div>
-                        <div class="fw-bold text-dark fs-5">Live Monitoring</div>
-                        <div class="text-muted small">Real-time screen stream grid</div>
+                        <h3 class="cams-chart-title" id="teacherUtilHeading">7-Day Lab Utilization (Active vs. Idle)</h3>
+                        <p class="cams-chart-sub">Daily student session time split into active work and idle intervals</p>
                     </div>
+                    <a href="/Teacher/LabUtilization" class="cams-chart-stat-pill text-decoration-none">
+                        @charts.TotalActiveMinutes7Days active min · @charts.TotalIdleMinutes7Days idle min
+                    </a>
                 </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">Open Live Grid</div>
-            </div>
-        </a>
+                <div data-chart-host data-chart-type="stacked-bar" id="teacherUtilizationChart">
+                    <script type="application/json">@Html.Raw(JsonSerializer.Serialize(minutesPayload, jsonOptions))</script>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="cams-chart-card" aria-labelledby="teacherLiveFleetHeading">
+                <div class="cams-chart-card-head">
+                    <div>
+                        <h3 class="cams-chart-title" id="teacherLiveFleetHeading">Live Workstation State</h3>
+                        <p class="cams-chart-sub">Connected student agents versus offline stations</p>
+                    </div>
+                    <a href="/Teacher/Monitoring" class="cams-chart-stat-pill text-decoration-none">Live grid</a>
+                </div>
+                <div data-chart-host data-chart-type="donut" id="teacherLiveFleetChart">
+                    <script type="application/json">@Html.Raw(JsonSerializer.Serialize(stationPayload, jsonOptions))</script>
+                </div>
+            </section>
+        </div>
     </div>
 
-    <div class="col-md-4 col-sm-6">
-        <a href="/Teacher/Sessions" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-play-circle-fill fs-3"></i>
-                    </div>
+    <!-- Alerts & Top Websites -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <section class="cams-chart-card" aria-labelledby="teacherAlertLifecycleHeading">
+                <div class="cams-chart-card-head">
                     <div>
-                        <div class="fw-bold text-dark fs-5">Session Control</div>
-                        <div class="text-muted small">Start 45-min lab timer & lock</div>
+                        <h3 class="cams-chart-title" id="teacherAlertLifecycleHeading">Monitoring Alert Lifecycle</h3>
+                        <p class="cams-chart-sub">Grouped alerts by resolution status</p>
                     </div>
+                    <a href="/Teacher/Alerts" class="cams-chart-stat-pill text-decoration-none">Review alerts</a>
                 </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">Control Session</div>
-            </div>
-        </a>
+                <div data-chart-host data-chart-type="donut" id="teacherAlertStatusChart">
+                    <script type="application/json">@Html.Raw(JsonSerializer.Serialize(alertPayload, jsonOptions))</script>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="cams-chart-card" aria-labelledby="teacherWebsitesHeading">
+                <div class="cams-chart-card-head">
+                    <div>
+                        <h3 class="cams-chart-title" id="teacherWebsitesHeading">Top Websites Used (7d)</h3>
+                        <p class="cams-chart-sub">Most visited student domains this week</p>
+                    </div>
+                    <a href="/Teacher/Records" class="cams-chart-stat-pill text-decoration-none">Records</a>
+                </div>
+                <div data-chart-host data-chart-type="hbar" id="teacherTopWebsitesChart">
+                    <script type="application/json">@Html.Raw(JsonSerializer.Serialize(websitesPayload, jsonOptions))</script>
+                </div>
+            </section>
+        </div>
     </div>
+}
 
-    <div class="col-md-4 col-sm-6">
-        <a href="/Teacher/Students" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-people-fill fs-3"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark fs-5">Student Profiles</div>
-                        <div class="text-muted small">Assigned class students</div>
-                    </div>
-                </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">View Students</div>
-            </div>
-        </a>
-    </div>
-
-    <div class="col-md-4 col-sm-6">
-        <a href="@Url.Action("Computers", "Admin")" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-pc-display fs-3"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark fs-5">Computers</div>
-                        <div class="text-muted small">Laboratory computers & their status</div>
-                    </div>
-                </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">View Computers</div>
-            </div>
-        </a>
-    </div>
-
-    <div class="col-md-4 col-sm-6">
-        <a href="/Teacher/Restrictions" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-slash-circle-fill fs-3"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark fs-5">Access Restrictions</div>
-                        <div class="text-muted small">Enforce app & website blocklists</div>
-                    </div>
-                </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">Manage Policies</div>
-            </div>
-        </a>
-    </div>
-
-    <div class="col-md-4 col-sm-6">
-        <a href="/Teacher/Records" class="text-decoration-none">
-            <div class="class-card h-100 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="icon-box-primary">
-                        <i class="bi bi-journal-check fs-3"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark fs-5">Classroom Records</div>
-                        <div class="text-muted small">Attendance & session logs</div>
-                    </div>
-                </div>
-                <div class="btn btn-view-class w-100 py-2 fw-semibold">View Logs</div>
-            </div>
-        </a>
-    </div>
-</div>
+@section Scripts {
+    <script src="~/js/lab-status.js" asp-append-version="true"></script>
+    <script src="~/js/dashboard-charts.js" asp-append-version="true"></script>
+}

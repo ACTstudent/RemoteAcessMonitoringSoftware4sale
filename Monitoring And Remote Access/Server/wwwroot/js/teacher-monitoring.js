@@ -284,7 +284,7 @@ async function toggleRemoteSupport() {
     // Commands are guarded rather than fired into a dropped connection, where
     // they would fail with a transport error the teacher cannot act on.
     if (!canSendCommand()) {
-        showError("Not connected to the server, so that cannot be sent yet. It will be possible again once the connection returns.");
+        showError("Not connected to the server, so that command cannot be sent yet. It will be possible again once the connection returns.");
         return;
     }
 
@@ -360,6 +360,7 @@ function describeTarget(connectionId) {
 
 function trackCommand(label, target) {
     const feed = document.getElementById("commandFeed");
+    document.getElementById("commandFeedEmpty")?.remove();
     const entry = document.createElement("li");
     entry.className = "command-entry command-pending";
     entry.textContent = `${label} on ${target}: sending…`;
