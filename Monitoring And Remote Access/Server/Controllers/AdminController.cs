@@ -144,16 +144,14 @@ namespace Server.Controllers
             var admin = adminId.HasValue ? await _context.Admins.FindAsync(adminId.Value) : null;
             if (admin is null) return Denied();
 
-            var fullName = input.FullName?.Trim() ?? string.Empty;
-            var username = input.Username?.Trim() ?? string.Empty;
-            if (fullName.Length == 0 || username.Length == 0)
+            if (!InputValidation.TryValidateRequiredText(input.FullName, "Full name", InputValidation.NameMaxLength, out var fullName, out var nameError))
             {
-                TempData["ErrorMessage"] = "Enter your full name and a username.";
+                TempData["ErrorMessage"] = nameError;
                 return RedirectToAction(nameof(Settings));
             }
-            if (fullName.Length > 100 || username.Length > 50)
+            if (!InputValidation.TryValidateUsername(input.Username, out var username, out var usernameError))
             {
-                TempData["ErrorMessage"] = "The full name can have up to 100 characters and the username up to 50.";
+                TempData["ErrorMessage"] = usernameError;
                 return RedirectToAction(nameof(Settings));
             }
             if (await LoginIdentifierInUseAsync(username, AccountRole.Admin, admin.Id))
@@ -179,6 +177,13 @@ namespace Server.Controllers
             var adminId = HttpContext.Session.GetInt32("AdminId");
             if (!adminId.HasValue) return Denied();
 
+            if (!InputValidation.TryValidatePassword(input.NewPassword, InputValidation.AdminPasswordMinLength, "an administrator", out var validNewPassword, out var passwordError))
+            {
+                ModelState.AddModelError(nameof(input.NewPassword), passwordError);
+                var invalidLength = await BuildAccountSettingsAsync(input);
+                return invalidLength is null ? Denied() : View("Settings", invalidLength);
+            }
+
             if (!ModelState.IsValid)
             {
                 var invalid = await BuildAccountSettingsAsync(input);
@@ -188,7 +193,7 @@ namespace Server.Controllers
             var changed = await _authentication.ChangeAdminPasswordAsync(
                 adminId.Value,
                 input.CurrentPassword,
-                input.NewPassword,
+                validNewPassword,
                 HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
             if (!changed)
             {
@@ -345,26 +350,31 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
 
-            if (string.IsNullOrWhiteSpace(admin.Username))
+            if (!InputValidation.TryValidateUsername(admin.Username, out var validUsername, out var usernameError))
             {
-                TempData["ErrorMessage"] = "Username is required.";
+                TempData["ErrorMessage"] = usernameError;
                 return RedirectToAction(nameof(AdminAccounts));
             }
-            if (string.IsNullOrWhiteSpace(admin.PasswordHash))
+            if (!InputValidation.TryValidatePassword(admin.PasswordHash, InputValidation.AdminPasswordMinLength, "a new administrator", out var validPassword, out var passwordError))
             {
-                TempData["ErrorMessage"] = "A password is required for a new administrator.";
+                TempData["ErrorMessage"] = passwordError;
+                return RedirectToAction(nameof(AdminAccounts));
+            }
+            if (!InputValidation.TryValidateOptionalText(admin.FullName, "Full name", InputValidation.NameMaxLength, out var validFullName, out var nameError))
+            {
+                TempData["ErrorMessage"] = nameError;
                 return RedirectToAction(nameof(AdminAccounts));
             }
 
-            admin.Username = admin.Username.Trim();
+            admin.Username = validUsername;
             if (await LoginIdentifierInUseAsync(admin.Username))
             {
                 TempData["ErrorMessage"] = $"The username '{admin.Username}' is already in use.";
                 return RedirectToAction(nameof(AdminAccounts));
             }
 
-            admin.FullName = string.IsNullOrWhiteSpace(admin.FullName) ? "System Administrator" : admin.FullName.Trim();
-            admin.PasswordHash = _hasher.HashPassword(new object(), admin.PasswordHash.Trim());
+            admin.FullName = string.IsNullOrEmpty(validFullName) ? "System Administrator" : validFullName;
+            admin.PasswordHash = _hasher.HashPassword(new object(), validPassword);
             admin.IsActive = true;
             admin.FailedLoginAttempts = 0;
             admin.LockoutEndUtc = null;
@@ -384,21 +394,39 @@ namespace Server.Controllers
             if (existing == null) return RedirectToAction(nameof(AdminAccounts));
 
             var requestedUsername = string.IsNullOrWhiteSpace(admin.Username) ? existing.Username : admin.Username.Trim();
+            if (!InputValidation.TryValidateUsername(requestedUsername, out requestedUsername, out var usernameError))
+            {
+                TempData["ErrorMessage"] = usernameError;
+                return RedirectToAction(nameof(AdminAccounts));
+            }
             if (await LoginIdentifierInUseAsync(requestedUsername, AccountRole.Admin, existing.Id))
             {
                 TempData["ErrorMessage"] = $"The username '{requestedUsername}' is already in use.";
                 return RedirectToAction(nameof(AdminAccounts));
             }
-
-            existing.Username = requestedUsername;
-            if (!string.IsNullOrWhiteSpace(admin.FullName))
+            if (!InputValidation.TryValidateOptionalText(admin.FullName, "Full name", InputValidation.NameMaxLength, out var validFullName, out var nameError))
             {
-                existing.FullName = admin.FullName.Trim();
+                TempData["ErrorMessage"] = nameError;
+                return RedirectToAction(nameof(AdminAccounts));
             }
 
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            string? validNewPassword = null;
+            if (!string.IsNullOrWhiteSpace(newPassword) &&
+                !InputValidation.TryValidatePassword(newPassword, InputValidation.AdminPasswordMinLength, "an administrator", out validNewPassword, out var passwordError))
             {
-                existing.PasswordHash = _hasher.HashPassword(new object(), newPassword.Trim());
+                TempData["ErrorMessage"] = passwordError;
+                return RedirectToAction(nameof(AdminAccounts));
+            }
+
+            existing.Username = requestedUsername;
+            if (!string.IsNullOrEmpty(validFullName))
+            {
+                existing.FullName = validFullName;
+            }
+
+            if (validNewPassword is not null)
+            {
+                existing.PasswordHash = _hasher.HashPassword(new object(), validNewPassword);
             }
 
             await _context.SaveChangesAsync();
@@ -459,6 +487,7 @@ namespace Server.Controllers
             // The Lab Session card is the teacher's; an administrator reads the
             // lab from the banner above the cards.
             ViewBag.ShowLabSessionCard = IsTeacherActor;
+            ViewBag.Charts = await DashboardChartService.BuildAdminDashboardAsync(_context);
 
             // FLOW-01. Only for an administrator: a teacher cannot act on any of
             // these steps, so showing them the list would be noise on a page
@@ -540,32 +569,54 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateTeacher([Bind("FirstName,LastName,Email,Username,PasswordHash,ContactNumber")] Teacher teacher)
         {
             if (!CheckAccess()) return Denied();
-            
-            if (string.IsNullOrWhiteSpace(teacher.Username))
+
+            if (!InputValidation.TryValidateUsername(teacher.Username, out var validUsername, out var usernameError))
             {
-                TempData["ErrorMessage"] = "Username is required.";
+                TempData["ErrorMessage"] = usernameError;
                 return RedirectToAction("Teachers");
             }
-            if (string.IsNullOrWhiteSpace(teacher.PasswordHash))
+            if (!InputValidation.TryValidatePassword(teacher.PasswordHash, InputValidation.AccountPasswordMinLength, "a new teacher", out var validPassword, out var passwordError))
             {
-                TempData["ErrorMessage"] = "A password is required for a new teacher.";
+                TempData["ErrorMessage"] = passwordError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateOptionalText(teacher.FirstName, "First name", InputValidation.NameMaxLength, out var validFirst, out var firstError))
+            {
+                TempData["ErrorMessage"] = firstError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateOptionalText(teacher.LastName, "Last name", InputValidation.NameMaxLength, out var validLast, out var lastError))
+            {
+                TempData["ErrorMessage"] = lastError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateEmail(teacher.Email, out var validEmail, out var emailError))
+            {
+                TempData["ErrorMessage"] = emailError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateContactNumber(teacher.ContactNumber, out var validContact, out var contactError))
+            {
+                TempData["ErrorMessage"] = contactError;
                 return RedirectToAction("Teachers");
             }
 
-            teacher.Username = teacher.Username.Trim();
+            teacher.Username = validUsername;
             if (await LoginIdentifierInUseAsync(teacher.Username))
             {
                 TempData["ErrorMessage"] = $"The username '{teacher.Username}' is already in use.";
                 return RedirectToAction("Teachers");
             }
 
-            teacher.FirstName = string.IsNullOrWhiteSpace(teacher.FirstName) ? teacher.Username : teacher.FirstName.Trim();
-            teacher.LastName = string.IsNullOrWhiteSpace(teacher.LastName) ? "Teacher" : teacher.LastName.Trim();
+            teacher.FirstName = string.IsNullOrEmpty(validFirst) ? teacher.Username : validFirst;
+            teacher.LastName = string.IsNullOrEmpty(validLast) ? "Teacher" : validLast;
+            teacher.Email = validEmail;
+            teacher.ContactNumber = validContact;
             // A new account starts active. Whether it stays that way is the
             // Deactivate / Activate button's business (SetAccountActive), not
             // a field on this form.
             teacher.Status = RecordStatus.Active;
-            teacher.PasswordHash = _hasher.HashPassword(new object(), teacher.PasswordHash.Trim());
+            teacher.PasswordHash = _hasher.HashPassword(new object(), validPassword);
             
             (teacher.CreatedByType, teacher.CreatedById) = Actor;
             _context.Teachers.Add(teacher);
@@ -589,9 +640,42 @@ namespace Server.Controllers
             if (existing == null) return RedirectToAction("Teachers");
 
             var requestedUsername = string.IsNullOrWhiteSpace(teacher.Username) ? existing.Username : teacher.Username.Trim();
+            if (!InputValidation.TryValidateUsername(requestedUsername, out requestedUsername, out var usernameError))
+            {
+                TempData["ErrorMessage"] = usernameError;
+                return RedirectToAction("Teachers");
+            }
             if (await LoginIdentifierInUseAsync(requestedUsername, AccountRole.Teacher, existing.TeacherId))
             {
                 TempData["ErrorMessage"] = $"The username '{requestedUsername}' is already in use.";
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateOptionalText(teacher.FirstName, "First name", InputValidation.NameMaxLength, out var validFirst, out var firstError))
+            {
+                TempData["ErrorMessage"] = firstError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateOptionalText(teacher.LastName, "Last name", InputValidation.NameMaxLength, out var validLast, out var lastError))
+            {
+                TempData["ErrorMessage"] = lastError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateEmail(teacher.Email, out var validEmail, out var emailError))
+            {
+                TempData["ErrorMessage"] = emailError;
+                return RedirectToAction("Teachers");
+            }
+            if (!InputValidation.TryValidateContactNumber(teacher.ContactNumber, out var validContact, out var contactError))
+            {
+                TempData["ErrorMessage"] = contactError;
+                return RedirectToAction("Teachers");
+            }
+
+            string? validNewPassword = null;
+            if (!string.IsNullOrWhiteSpace(newPassword) &&
+                !InputValidation.TryValidatePassword(newPassword, InputValidation.AccountPasswordMinLength, "a teacher", out validNewPassword, out var passwordError))
+            {
+                TempData["ErrorMessage"] = passwordError;
                 return RedirectToAction("Teachers");
             }
 
@@ -600,15 +684,15 @@ namespace Server.Controllers
             // (SetAccountActive) is the one place that changes whether they
             // can log in, with its own checks on active classes and the last
             // active teacher.
-            existing.FirstName = string.IsNullOrWhiteSpace(teacher.FirstName) ? existing.FirstName : teacher.FirstName.Trim();
-            existing.LastName = string.IsNullOrWhiteSpace(teacher.LastName) ? existing.LastName : teacher.LastName.Trim();
+            existing.FirstName = string.IsNullOrEmpty(validFirst) ? existing.FirstName : validFirst;
+            existing.LastName = string.IsNullOrEmpty(validLast) ? existing.LastName : validLast;
             existing.Username = requestedUsername;
-            existing.Email = string.IsNullOrWhiteSpace(teacher.Email) ? existing.Email : teacher.Email.Trim();
-            existing.ContactNumber = string.IsNullOrWhiteSpace(teacher.ContactNumber) ? existing.ContactNumber : teacher.ContactNumber.Trim();
+            existing.Email = string.IsNullOrEmpty(validEmail) ? existing.Email : validEmail;
+            existing.ContactNumber = string.IsNullOrEmpty(validContact) ? existing.ContactNumber : validContact;
 
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            if (validNewPassword is not null)
             {
-                existing.PasswordHash = _hasher.HashPassword(new object(), newPassword.Trim());
+                existing.PasswordHash = _hasher.HashPassword(new object(), validNewPassword);
             }
 
             await _context.SaveChangesAsync();
@@ -704,10 +788,28 @@ namespace Server.Controllers
 
             var requestedStudentNumber = string.IsNullOrWhiteSpace(student.StudentNumber) ? existing.StudentNumber : student.StudentNumber.Trim();
             var requestedUsername = string.IsNullOrWhiteSpace(student.Username) ? existing.Username : student.Username.Trim();
+            if (!InputValidation.TryValidateStudentNumber(requestedStudentNumber, out requestedStudentNumber, out var numError))
+            {
+                TempData["ErrorMessage"] = numError;
+                return RedirectToAction("Students");
+            }
+            if (!InputValidation.TryValidateUsername(requestedUsername, out requestedUsername, out var userError))
+            {
+                TempData["ErrorMessage"] = userError;
+                return RedirectToAction("Students");
+            }
             if (await LoginIdentifierInUseAsync(requestedStudentNumber, AccountRole.Student, existing.Id) ||
                 await LoginIdentifierInUseAsync(requestedUsername, AccountRole.Student, existing.Id))
             {
                 TempData["ErrorMessage"] = "The student number or username is already in use.";
+                return RedirectToAction("Students");
+            }
+
+            string? validNewPassword = null;
+            if (!string.IsNullOrWhiteSpace(newPassword) &&
+                !InputValidation.TryValidatePassword(newPassword, InputValidation.AccountPasswordMinLength, "a student", out validNewPassword, out var passwordError))
+            {
+                TempData["ErrorMessage"] = passwordError;
                 return RedirectToAction("Students");
             }
 
@@ -718,26 +820,41 @@ namespace Server.Controllers
             // their class and cleared their adviser. The status belongs to
             // the Deactivate / Activate button and the class to the Class
             // Assignment control beside it.
-            existing.StudentNumber = requestedStudentNumber;
-            existing.Username = requestedUsername;
-
             if (!string.IsNullOrWhiteSpace(student.FullName))
             {
-                existing.FullName = student.FullName.Trim();
-                var parts = student.FullName.Trim().Split(' ', 2);
+                if (!InputValidation.TryValidateRequiredText(student.FullName, "Full name", InputValidation.NameMaxLength, out var validFullName, out var fullError))
+                {
+                    TempData["ErrorMessage"] = fullError;
+                    return RedirectToAction("Students");
+                }
+                existing.FullName = validFullName;
+                var parts = validFullName.Split(' ', 2);
                 existing.FirstName = parts.Length > 0 ? parts[0] : "";
                 existing.LastName = parts.Length > 1 ? parts[1] : "";
             }
             else
             {
-                existing.FirstName = string.IsNullOrWhiteSpace(student.FirstName) ? existing.FirstName : student.FirstName.Trim();
-                existing.LastName = string.IsNullOrWhiteSpace(student.LastName) ? existing.LastName : student.LastName.Trim();
+                if (!InputValidation.TryValidateOptionalText(student.FirstName, "First name", InputValidation.NameMaxLength, out var validFirst, out var firstError))
+                {
+                    TempData["ErrorMessage"] = firstError;
+                    return RedirectToAction("Students");
+                }
+                if (!InputValidation.TryValidateOptionalText(student.LastName, "Last name", InputValidation.NameMaxLength, out var validLast, out var lastError))
+                {
+                    TempData["ErrorMessage"] = lastError;
+                    return RedirectToAction("Students");
+                }
+                existing.FirstName = string.IsNullOrEmpty(validFirst) ? existing.FirstName : validFirst;
+                existing.LastName = string.IsNullOrEmpty(validLast) ? existing.LastName : validLast;
                 existing.FullName = $"{existing.FirstName} {existing.LastName}".Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            existing.StudentNumber = requestedStudentNumber;
+            existing.Username = requestedUsername;
+
+            if (validNewPassword is not null)
             {
-                existing.PasswordHash = _hasher.HashPassword(new object(), newPassword.Trim());
+                existing.PasswordHash = _hasher.HashPassword(new object(), validNewPassword);
             }
 
             await _context.SaveChangesAsync();
@@ -806,11 +923,18 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateRole(Role role)
         {
             if (!CheckAccess()) return Denied();
-            if (string.IsNullOrWhiteSpace(role.Name))
+            if (!InputValidation.TryValidateRequiredText(role.Name, "Role name", InputValidation.RoleNameMaxLength, out var name, out var nameError))
             {
-                TempData["ErrorMessage"] = "Role name is required.";
+                TempData["ErrorMessage"] = nameError;
                 return RedirectToAction("Roles");
             }
+            if (!InputValidation.TryValidateOptionalText(role.Description, "Role description", InputValidation.RoleDescriptionMaxLength, out var description, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction("Roles");
+            }
+            role.Name = name;
+            role.Description = description;
             _context.Roles.Add(role);
             await _context.SaveChangesAsync();
             await AuditAsync("CreateRole", $"Created role {role.Name}");
@@ -852,15 +976,26 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateRestriction(RestrictionRule rule)
         {
             if (!CheckAccess()) return Denied();
-            if (!ValidRuleType(rule.RuleType) || string.IsNullOrWhiteSpace(rule.Target) || !ValidMode(rule.Mode))
+            if (!ValidRuleType(rule.RuleType) || !ValidMode(rule.Mode))
             {
-                TempData["ErrorMessage"] = "Choose a valid rule type and mode, and provide a target.";
+                TempData["ErrorMessage"] = "Choose a valid rule type and mode.";
                 return RedirectToAction("Restrictions");
             }
-            rule.RuleType = NormalizeRuleType(rule.RuleType);
-            rule.Target = rule.Target.Trim();
+            var normalizedType = NormalizeRuleType(rule.RuleType);
+            if (!InputValidation.TryValidatePolicyTarget(normalizedType, rule.Target, "Target", InputValidation.RuleTargetMaxLength, out var target, out var targetError))
+            {
+                TempData["ErrorMessage"] = targetError;
+                return RedirectToAction("Restrictions");
+            }
+            if (!InputValidation.TryValidateOptionalText(rule.Description, "Description", InputValidation.DescriptionMaxLength, out var description, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction("Restrictions");
+            }
+            rule.RuleType = normalizedType;
+            rule.Target = target;
             if (WebsiteSavedAsApplication(rule.RuleType, rule.Target)) return RedirectToAction("Restrictions");
-            rule.Description = rule.Description?.Trim() ?? "";
+            rule.Description = description;
             if (IsTeacherActor)
             {
                 rule.IsGlobal = true;
@@ -880,13 +1015,28 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
             var rule = await _context.RestrictionRules.FindAsync(input.RestrictionRuleId);
-            if (rule == null || !ValidRuleType(input.RuleType) || string.IsNullOrWhiteSpace(input.Target) || !ValidMode(input.Mode))
+            if (rule == null) return RedirectToAction("Restrictions");
+            if (!ValidRuleType(input.RuleType) || !ValidMode(input.Mode))
+            {
+                TempData["ErrorMessage"] = "Choose a valid rule type and mode.";
                 return RedirectToAction("Restrictions");
-            if (WebsiteSavedAsApplication(NormalizeRuleType(input.RuleType), input.Target.Trim())) return RedirectToAction("Restrictions");
+            }
+            var normalizedType = NormalizeRuleType(input.RuleType);
+            if (!InputValidation.TryValidatePolicyTarget(normalizedType, input.Target, "Target", InputValidation.RuleTargetMaxLength, out var target, out var targetError))
+            {
+                TempData["ErrorMessage"] = targetError;
+                return RedirectToAction("Restrictions");
+            }
+            if (!InputValidation.TryValidateOptionalText(input.Description, "Description", InputValidation.DescriptionMaxLength, out var description, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction("Restrictions");
+            }
+            if (WebsiteSavedAsApplication(normalizedType, target)) return RedirectToAction("Restrictions");
 
-            rule.RuleType = NormalizeRuleType(input.RuleType);
-            rule.Target = input.Target.Trim();
-            rule.Description = input.Description?.Trim() ?? "";
+            rule.RuleType = normalizedType;
+            rule.Target = target;
+            rule.Description = description;
             rule.Mode = input.Mode;
             rule.IsGlobal = IsTeacherActor || input.IsGlobal;
             if (IsTeacherActor) rule.TeacherId = null;
@@ -948,14 +1098,25 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateBlacklist([Bind("TargetType,Value,Reason,IsActive")] BlacklistItem item)
         {
             if (!CheckAccess()) return Denied();
-            if (!ValidBlacklistType(item.TargetType) || string.IsNullOrWhiteSpace(item.Value))
+            if (!ValidBlacklistType(item.TargetType))
             {
-                TempData["ErrorMessage"] = "Choose a valid target type and provide a value.";
+                TempData["ErrorMessage"] = "Choose a valid target type.";
                 return RedirectToAction(nameof(Blacklists));
             }
-            item.TargetType = item.TargetType.Trim();
-            item.Value = item.Value.Trim();
-            item.Reason = item.Reason?.Trim() ?? "";
+            var targetType = item.TargetType.Trim();
+            if (!InputValidation.TryValidatePolicyTarget(targetType, item.Value, "Blacklist value", InputValidation.BlacklistValueMaxLength, out var value, out var valueError))
+            {
+                TempData["ErrorMessage"] = valueError;
+                return RedirectToAction(nameof(Blacklists));
+            }
+            if (!InputValidation.TryValidateOptionalText(item.Reason, "Reason", InputValidation.DescriptionMaxLength, out var reason, out var reasonError))
+            {
+                TempData["ErrorMessage"] = reasonError;
+                return RedirectToAction(nameof(Blacklists));
+            }
+            item.TargetType = targetType;
+            item.Value = value;
+            item.Reason = reason;
             item.CreatedAt = DateTime.UtcNow;
             _context.BlacklistItems.Add(item);
             await _context.SaveChangesAsync();
@@ -970,12 +1131,27 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
             var item = await _context.BlacklistItems.FindAsync(input.BlacklistItemId);
-            if (item == null || !ValidBlacklistType(input.TargetType) || string.IsNullOrWhiteSpace(input.Value))
+            if (item == null) return RedirectToAction(nameof(Blacklists));
+            if (!ValidBlacklistType(input.TargetType))
+            {
+                TempData["ErrorMessage"] = "Choose a valid target type.";
                 return RedirectToAction(nameof(Blacklists));
+            }
+            var targetType = input.TargetType.Trim();
+            if (!InputValidation.TryValidatePolicyTarget(targetType, input.Value, "Blacklist value", InputValidation.BlacklistValueMaxLength, out var value, out var valueError))
+            {
+                TempData["ErrorMessage"] = valueError;
+                return RedirectToAction(nameof(Blacklists));
+            }
+            if (!InputValidation.TryValidateOptionalText(input.Reason, "Reason", InputValidation.DescriptionMaxLength, out var reason, out var reasonError))
+            {
+                TempData["ErrorMessage"] = reasonError;
+                return RedirectToAction(nameof(Blacklists));
+            }
 
-            item.TargetType = input.TargetType.Trim();
-            item.Value = input.Value.Trim();
-            item.Reason = input.Reason?.Trim() ?? "";
+            item.TargetType = targetType;
+            item.Value = value;
+            item.Reason = reason;
             item.IsActive = input.IsActive;
             await _context.SaveChangesAsync();
             await AuditAsync("UpdateBlacklist", $"Updated blacklist {item.BlacklistItemId}");
@@ -1012,11 +1188,30 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
             var category = id.HasValue ? await _context.ApplicationCategories.FindAsync(id.Value) : new ApplicationCategory();
-            if (category == null || string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.Pattern) || !ValidMode(input.Mode))
+            if (category == null) return RedirectToAction(nameof(Restrictions));
+            if (!ValidMode(input.Mode))
+            {
+                TempData["ErrorMessage"] = "Choose a valid mode.";
                 return RedirectToAction(nameof(Restrictions));
-            category.Name = input.Name.Trim();
-            category.Pattern = input.Pattern.Trim();
-            category.Description = input.Description?.Trim() ?? "";
+            }
+            if (!InputValidation.TryValidateRequiredText(input.Name, "Category name", InputValidation.CategoryNameMaxLength, out var name, out var nameError))
+            {
+                TempData["ErrorMessage"] = nameError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidatePolicyTarget("Application", input.Pattern, "Application pattern", InputValidation.CategoryPatternMaxLength, out var pattern, out var patternError))
+            {
+                TempData["ErrorMessage"] = patternError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidateOptionalText(input.Description, "Description", InputValidation.DescriptionMaxLength, out var description, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            category.Name = name;
+            category.Pattern = pattern;
+            category.Description = description;
             category.Mode = input.Mode;
             category.IsActive = input.IsActive;
             if (!id.HasValue) _context.ApplicationCategories.Add(category);
@@ -1054,11 +1249,30 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
             var category = id.HasValue ? await _context.WebsiteCategories.FindAsync(id.Value) : new WebsiteCategory();
-            if (category == null || string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.DomainPattern) || !ValidMode(input.Mode))
+            if (category == null) return RedirectToAction(nameof(Restrictions));
+            if (!ValidMode(input.Mode))
+            {
+                TempData["ErrorMessage"] = "Choose a valid mode.";
                 return RedirectToAction(nameof(Restrictions));
-            category.Name = input.Name.Trim();
-            category.DomainPattern = input.DomainPattern.Trim();
-            category.Description = input.Description?.Trim() ?? "";
+            }
+            if (!InputValidation.TryValidateRequiredText(input.Name, "Category name", InputValidation.CategoryNameMaxLength, out var name, out var nameError))
+            {
+                TempData["ErrorMessage"] = nameError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidatePolicyTarget("Website", input.DomainPattern, "Domain pattern", InputValidation.CategoryPatternMaxLength, out var domainPattern, out var domainError))
+            {
+                TempData["ErrorMessage"] = domainError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidateOptionalText(input.Description, "Description", InputValidation.DescriptionMaxLength, out var description, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            category.Name = name;
+            category.DomainPattern = domainPattern;
+            category.Description = description;
             category.Mode = input.Mode;
             category.IsActive = input.IsActive;
             if (!id.HasValue) _context.WebsiteCategories.Add(category);
@@ -1095,11 +1309,17 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateSessionRule([Bind("Name,MaxDurationMinutes,AllowPause,AllowRemoteControl,IsDefault,IsActive")] SessionRule rule)
         {
             if (!CheckAccess()) return Denied();
-            if (string.IsNullOrWhiteSpace(rule.Name))
+            if (!InputValidation.TryValidateRequiredText(rule.Name, "Session rule name", InputValidation.SessionRuleNameMaxLength, out var name, out var nameError))
             {
-                TempData["ErrorMessage"] = "Session rule name is required.";
+                TempData["ErrorMessage"] = nameError;
                 return RedirectToAction("SessionRules");
             }
+            if (rule.MaxDurationMinutes < InputValidation.SessionDurationMinMinutes || rule.MaxDurationMinutes > InputValidation.SessionDurationMaxMinutes)
+            {
+                TempData["ErrorMessage"] = $"Max duration must be between {InputValidation.SessionDurationMinMinutes} and {InputValidation.SessionDurationMaxMinutes} minutes.";
+                return RedirectToAction("SessionRules");
+            }
+            rule.Name = name;
             if (rule.IsDefault)
             {
                 var defaults = _context.SessionRules.Where(s => s.IsDefault);
@@ -1119,11 +1339,21 @@ namespace Server.Controllers
         {
             if (!CheckAccess()) return Denied();
             var rule = await _context.SessionRules.FindAsync(input.SessionRuleId);
-            if (rule == null || string.IsNullOrWhiteSpace(input.Name) || input.MaxDurationMinutes < 1) return RedirectToAction(nameof(SessionRules));
+            if (rule == null) return RedirectToAction(nameof(SessionRules));
+            if (!InputValidation.TryValidateRequiredText(input.Name, "Session rule name", InputValidation.SessionRuleNameMaxLength, out var name, out var nameError))
+            {
+                TempData["ErrorMessage"] = nameError;
+                return RedirectToAction(nameof(SessionRules));
+            }
+            if (input.MaxDurationMinutes < InputValidation.SessionDurationMinMinutes || input.MaxDurationMinutes > InputValidation.SessionDurationMaxMinutes)
+            {
+                TempData["ErrorMessage"] = $"Max duration must be between {InputValidation.SessionDurationMinMinutes} and {InputValidation.SessionDurationMaxMinutes} minutes.";
+                return RedirectToAction(nameof(SessionRules));
+            }
             if (input.IsDefault && input.IsActive)
                 await _context.SessionRules.Where(r => r.SessionRuleId != rule.SessionRuleId && r.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsDefault, false));
             var closesRemoteControl = rule.AllowRemoteControl && (!input.AllowRemoteControl || !input.IsActive);
-            rule.Name = input.Name.Trim(); rule.MaxDurationMinutes = input.MaxDurationMinutes; rule.AllowPause = input.AllowPause;
+            rule.Name = name; rule.MaxDurationMinutes = input.MaxDurationMinutes; rule.AllowPause = input.AllowPause;
             // An inactive rule cannot be offered, so it cannot stay the default either.
             rule.AllowRemoteControl = input.AllowRemoteControl; rule.IsDefault = input.IsDefault && input.IsActive; rule.IsActive = input.IsActive;
             if (closesRemoteControl)
@@ -1221,20 +1451,27 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateComputer(Computer computer)
         {
             if (!CheckAccess()) return Denied();
-            if (string.IsNullOrWhiteSpace(computer.LaboratoryStation))
+            if (!InputValidation.TryValidateStationName(computer.LaboratoryStation, out var station, out var stationError))
             {
-                TempData["ErrorMessage"] = "Laboratory station name is required.";
+                TempData["ErrorMessage"] = stationError;
                 return RedirectToAction("Computers");
             }
-            computer.LaboratoryStation = computer.LaboratoryStation.Trim();
-            if (await _context.Computers.AnyAsync(c => c.LaboratoryStation.ToLower() == computer.LaboratoryStation.ToLower()))
+            if (await _context.Computers.AnyAsync(c => c.LaboratoryStation.ToLower() == station.ToLower()))
             {
                 TempData["ErrorMessage"] = "A computer with that station name already exists.";
                 return RedirectToAction(nameof(Computers));
             }
-            computer.Status = string.IsNullOrWhiteSpace(computer.Status) ? "Available" : computer.Status;
+            var status = "Available";
+            if (!string.IsNullOrWhiteSpace(computer.Status) &&
+                !InputValidation.TryValidateRequiredText(computer.Status, "Workstation status", InputValidation.StationMaxLength, out status, out var statusError))
+            {
+                TempData["ErrorMessage"] = statusError;
+                return RedirectToAction(nameof(Computers));
+            }
             var assignment = await ResolveAssignmentAsync(computer.AssignedTo, null);
             if (!assignment.Ok) return RedirectToAction(nameof(Computers));
+            computer.LaboratoryStation = station;
+            computer.Status = status;
             computer.AssignedTo = assignment.AssignedTo;
             _context.Computers.Add(computer);
             await _context.SaveChangesAsync();
@@ -1252,16 +1489,32 @@ namespace Server.Controllers
             if (existing != null)
             {
                 var previousStatus = existing.Status;
-                var station = string.IsNullOrWhiteSpace(computer.LaboratoryStation) ? existing.LaboratoryStation : computer.LaboratoryStation.Trim();
+                string station;
+                if (string.IsNullOrWhiteSpace(computer.LaboratoryStation))
+                {
+                    station = existing.LaboratoryStation;
+                }
+                else if (!InputValidation.TryValidateStationName(computer.LaboratoryStation, out station, out var stationError))
+                {
+                    TempData["ErrorMessage"] = stationError;
+                    return RedirectToAction(nameof(Computers));
+                }
                 if (await _context.Computers.AnyAsync(c => c.ComputerId != existing.ComputerId && c.LaboratoryStation.ToLower() == station.ToLower()))
                 {
                     TempData["ErrorMessage"] = "A computer with that station name already exists.";
                     return RedirectToAction(nameof(Computers));
                 }
+                var status = existing.Status;
+                if (!string.IsNullOrWhiteSpace(computer.Status) &&
+                    !InputValidation.TryValidateRequiredText(computer.Status, "Workstation status", InputValidation.StationMaxLength, out status, out var statusError))
+                {
+                    TempData["ErrorMessage"] = statusError;
+                    return RedirectToAction(nameof(Computers));
+                }
                 var assignment = await ResolveAssignmentAsync(computer.AssignedTo, existing.ComputerId);
                 if (!assignment.Ok) return RedirectToAction(nameof(Computers));
                 existing.LaboratoryStation = station;
-                existing.Status = string.IsNullOrWhiteSpace(computer.Status) ? existing.Status : computer.Status.Trim();
+                existing.Status = status;
                 existing.AssignedTo = assignment.AssignedTo;
                 if (!string.Equals(previousStatus, existing.Status, StringComparison.OrdinalIgnoreCase))
                     _context.ComputerStatusHistories.Add(new ComputerStatusHistory
