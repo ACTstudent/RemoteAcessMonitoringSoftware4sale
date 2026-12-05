@@ -22,6 +22,7 @@ namespace Server.Controllers
         private readonly IClassManagementService _classManagement;
         private readonly IAnalyticsService _analytics;
         private readonly IAuthenticationService _authentication;
+        private readonly IMonitoringService? _monitoring;
 
         public TeacherController(
             ApplicationDbContext context,
@@ -29,7 +30,8 @@ namespace Server.Controllers
             LabSessionLifecycleService sessionLifecycle,
             IClassManagementService? classManagement = null,
             IAnalyticsService? analytics = null,
-            IAuthenticationService? authentication = null)
+            IAuthenticationService? authentication = null,
+            IMonitoringService? monitoring = null)
         {
             _context = context;
             _sessionManager = sessionManager;
@@ -37,6 +39,7 @@ namespace Server.Controllers
             _classManagement = classManagement ?? new ClassManagementService(context);
             _analytics = analytics ?? new AnalyticsService(context);
             _authentication = authentication ?? new AuthenticationService(context);
+            _monitoring = monitoring;
         }
 
         private bool CheckAccess() => HttpContext.IsTeacher();
@@ -99,24 +102,29 @@ namespace Server.Controllers
             var teacher = teacherId.HasValue ? await _context.Teachers.FindAsync(teacherId.Value) : null;
             if (teacher is null) return Denied();
 
-            var firstName = input.FirstName?.Trim() ?? string.Empty;
-            var lastName = input.LastName?.Trim() ?? string.Empty;
-            var username = input.Username?.Trim() ?? string.Empty;
-            var email = input.Email?.Trim() ?? string.Empty;
-            var contactNumber = input.ContactNumber?.Trim() ?? string.Empty;
-            if (firstName.Length == 0 || lastName.Length == 0 || username.Length == 0)
+            if (!InputValidation.TryValidateRequiredText(input.FirstName, "First name", InputValidation.NameMaxLength, out var firstName, out var firstError))
             {
-                TempData["ErrorMessage"] = "Enter your first name, your last name and a username.";
+                TempData["ErrorMessage"] = firstError;
                 return RedirectToAction(nameof(Settings));
             }
-            if (firstName.Length > 100 || lastName.Length > 100 || username.Length > 50 || email.Length > 100 || contactNumber.Length > 50)
+            if (!InputValidation.TryValidateRequiredText(input.LastName, "Last name", InputValidation.NameMaxLength, out var lastName, out var lastError))
             {
-                TempData["ErrorMessage"] = "One of the details is too long. Shorten it and save again.";
+                TempData["ErrorMessage"] = lastError;
                 return RedirectToAction(nameof(Settings));
             }
-            if (email.Length > 0 && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            if (!InputValidation.TryValidateUsername(input.Username, out var username, out var usernameError))
             {
-                TempData["ErrorMessage"] = "Enter a valid email address, or leave it empty.";
+                TempData["ErrorMessage"] = usernameError;
+                return RedirectToAction(nameof(Settings));
+            }
+            if (!InputValidation.TryValidateEmail(input.Email, out var email, out var emailError))
+            {
+                TempData["ErrorMessage"] = emailError;
+                return RedirectToAction(nameof(Settings));
+            }
+            if (!InputValidation.TryValidateContactNumber(input.ContactNumber, out var contactNumber, out var contactError))
+            {
+                TempData["ErrorMessage"] = contactError;
                 return RedirectToAction(nameof(Settings));
             }
             var wanted = username.ToLower();
@@ -182,6 +190,8 @@ namespace Server.Controllers
             ViewBag.ActiveStudents = await _context.LabSessions.CountAsync(s =>
                 studentIds.Contains(s.StudentId) && s.IsActive);
             ViewBag.GlobalSession = _sessionManager.Snapshot();
+            var lab = await _sessionLifecycle.DescribeLabAsync();
+            ViewBag.Charts = await DashboardChartService.BuildTeacherDashboardAsync(_context, lab, _monitoring);
             return View();
         }
 
@@ -306,40 +316,54 @@ namespace Server.Controllers
             return RedirectToAction("Sessions");
         }
 
+        private IActionResult SessionControlRedirect(string? returnTo) =>
+            RedirectToAction(string.Equals(returnTo, nameof(Dashboard), StringComparison.OrdinalIgnoreCase)
+                ? nameof(Dashboard)
+                : nameof(Sessions));
+
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> GlobalStartSession()
+        public async Task<IActionResult> GlobalStartSession(string? returnTo = null)
         {
             if (!CheckAccess()) return Denied();
             var teacherId = HttpContext.Session.GetInt32("TeacherId");
             if (!teacherId.HasValue) return Denied();
+            var wasPaused = _sessionManager.Snapshot().Status == nameof(GlobalSessionStatus.Paused);
             var resumed = await _sessionLifecycle.ResumeAllSessionsAsync();
             await AuditAsync("GlobalStartSession", $"Started or resumed {resumed} paused sessions");
-            TempData["Message"] = $"Resumed {resumed} session(s). Student PCs can be used again.";
-            return RedirectToAction(nameof(Sessions));
+            TempData["Message"] = resumed == 0 && wasPaused
+                ? "Lab session resumed."
+                : $"Resumed {resumed} session(s). Student PCs can be used again.";
+            return SessionControlRedirect(returnTo);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> GlobalPauseSession()
+        public async Task<IActionResult> GlobalPauseSession(string? returnTo = null)
         {
             if (!CheckAccess()) return Denied();
             var teacherId = HttpContext.Session.GetInt32("TeacherId");
             if (!teacherId.HasValue) return Denied();
+            var wasRunning = _sessionManager.Snapshot().Status == nameof(GlobalSessionStatus.Running);
             var paused = await _sessionLifecycle.PauseAllSessionsAsync();
             await AuditAsync("GlobalPauseSession", $"Paused {paused} sessions");
-            TempData["Message"] = $"Paused {paused} session(s). Connected student PCs now show the full-screen pause screen.";
-            return RedirectToAction(nameof(Sessions));
+            TempData["Message"] = paused == 0 && wasRunning
+                ? "Lab paused. Student PCs freeze behind the pause screen when they connect."
+                : $"Paused {paused} session(s). Connected student PCs now show the full-screen pause screen.";
+            return SessionControlRedirect(returnTo);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> GlobalEndSession()
+        public async Task<IActionResult> GlobalEndSession(string? returnTo = null)
         {
             if (!CheckAccess()) return Denied();
             var teacherId = HttpContext.Session.GetInt32("TeacherId");
             if (!teacherId.HasValue) return Denied();
+            var wasOpen = _sessionManager.IsLabOpen;
             var ended = await _sessionLifecycle.EndAllSessionsAsync();
             await AuditAsync("GlobalEndSession", $"Ended {ended} sessions and requested restart of connected student PCs");
-            TempData["Message"] = $"Ended {ended} session(s). Restart commands were sent to connected student PCs.";
-            return RedirectToAction(nameof(Sessions));
+            TempData["Message"] = ended == 0 && wasOpen
+                ? "Lab session ended."
+                : $"Ended {ended} session(s). Restart commands were sent to connected student PCs.";
+            return SessionControlRedirect(returnTo);
         }
 
         // ---------- Live monitoring ----------
@@ -428,12 +452,24 @@ namespace Server.Controllers
         public async Task<IActionResult> CreateRestriction([Bind("RuleType,Target,Description,Mode,IsGlobal,IsActive")] RestrictionRule rule)
         {
             if (!CheckAccess()) return Denied();
-            if (!ValidRuleType(rule.RuleType) || string.IsNullOrWhiteSpace(rule.Target) || !ValidMode(rule.Mode))
+            if (!ValidRuleType(rule.RuleType) || !ValidMode(rule.Mode))
             {
-                TempData["ErrorMessage"] = "Choose a valid rule type and mode, and provide a target.";
+                TempData["ErrorMessage"] = "Choose a valid rule type and mode.";
                 return RedirectToAction(nameof(Restrictions));
             }
-            rule.RuleType = rule.RuleType.Trim(); rule.Target = rule.Target.Trim(); rule.Description = rule.Description?.Trim() ?? "";
+            rule.RuleType = rule.RuleType.Trim();
+            if (!InputValidation.TryValidatePolicyTarget(rule.RuleType, rule.Target, "Target", InputValidation.RuleTargetMaxLength, out var validTarget, out var targetError))
+            {
+                TempData["ErrorMessage"] = targetError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidateOptionalText(rule.Description, "Description", InputValidation.DescriptionMaxLength, out var validDescription, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            rule.Target = validTarget;
+            rule.Description = validDescription;
             if (WebsiteSavedAsApplication(rule.RuleType, rule.Target)) return RedirectToAction(nameof(Restrictions));
             rule.TeacherId = HttpContext.Session.GetInt32("TeacherId");
             rule.IsGlobal = false;
@@ -452,10 +488,21 @@ namespace Server.Controllers
             var rule = teacherId.HasValue
                 ? await _context.RestrictionRules.FirstOrDefaultAsync(r => r.RestrictionRuleId == input.RestrictionRuleId && r.TeacherId == teacherId.Value)
                 : null;
-            if (rule == null || !ValidRuleType(input.RuleType) || string.IsNullOrWhiteSpace(input.Target) || !ValidMode(input.Mode))
+            if (rule == null || !ValidRuleType(input.RuleType) || !ValidMode(input.Mode))
                 return RedirectToAction(nameof(Restrictions));
-            if (WebsiteSavedAsApplication(input.RuleType.Trim(), input.Target.Trim())) return RedirectToAction(nameof(Restrictions));
-            rule.RuleType = input.RuleType.Trim(); rule.Target = input.Target.Trim(); rule.Description = input.Description?.Trim() ?? "";
+            var ruleType = input.RuleType.Trim();
+            if (!InputValidation.TryValidatePolicyTarget(ruleType, input.Target, "Target", InputValidation.RuleTargetMaxLength, out var validTarget, out var targetError))
+            {
+                TempData["ErrorMessage"] = targetError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (!InputValidation.TryValidateOptionalText(input.Description, "Description", InputValidation.DescriptionMaxLength, out var validDescription, out var descError))
+            {
+                TempData["ErrorMessage"] = descError;
+                return RedirectToAction(nameof(Restrictions));
+            }
+            if (WebsiteSavedAsApplication(ruleType, validTarget)) return RedirectToAction(nameof(Restrictions));
+            rule.RuleType = ruleType; rule.Target = validTarget; rule.Description = validDescription;
             rule.Mode = input.Mode; rule.IsGlobal = false; rule.IsActive = input.IsActive;
             await _context.SaveChangesAsync();
             await AuditAsync("UpdateRestriction", $"Updated restriction {rule.RestrictionRuleId}");
@@ -909,6 +956,16 @@ namespace Server.Controllers
 
             var requestedStudentNumber = string.IsNullOrWhiteSpace(student.StudentNumber) ? existing.StudentNumber : student.StudentNumber.Trim();
             var requestedUsername = string.IsNullOrWhiteSpace(student.Username) ? existing.Username : student.Username.Trim();
+            if (!InputValidation.TryValidateStudentNumber(requestedStudentNumber, out requestedStudentNumber, out var numError))
+            {
+                TempData["ErrorMessage"] = numError;
+                return RedirectToAction(nameof(Students), new { search });
+            }
+            if (!InputValidation.TryValidateUsername(requestedUsername, out requestedUsername, out var userError))
+            {
+                TempData["ErrorMessage"] = userError;
+                return RedirectToAction(nameof(Students), new { search });
+            }
             if (await LoginIdentifierInUseAsync(requestedStudentNumber, existing.Id) ||
                 await LoginIdentifierInUseAsync(requestedUsername, existing.Id))
             {
@@ -916,27 +973,50 @@ namespace Server.Controllers
                 return RedirectToAction(nameof(Students), new { search });
             }
 
-            existing.StudentNumber = requestedStudentNumber;
-            existing.Username = requestedUsername;
+            string? validNewPassword = null;
+            if (!string.IsNullOrWhiteSpace(newPassword) &&
+                !InputValidation.TryValidatePassword(newPassword, InputValidation.AccountPasswordMinLength, "a student", out validNewPassword, out var pwError))
+            {
+                TempData["ErrorMessage"] = pwError;
+                return RedirectToAction(nameof(Students), new { search });
+            }
 
             if (!string.IsNullOrWhiteSpace(student.FullName))
             {
-                existing.FullName = student.FullName.Trim();
-                var parts = student.FullName.Trim().Split(' ', 2);
+                if (!InputValidation.TryValidateRequiredText(student.FullName, "Full name", InputValidation.NameMaxLength, out var validFullName, out var nameError))
+                {
+                    TempData["ErrorMessage"] = nameError;
+                    return RedirectToAction(nameof(Students), new { search });
+                }
+                existing.FullName = validFullName;
+                var parts = validFullName.Split(' ', 2);
                 existing.FirstName = parts.Length > 0 ? parts[0] : "";
                 existing.LastName = parts.Length > 1 ? parts[1] : "";
             }
             else
             {
-                existing.FirstName = string.IsNullOrWhiteSpace(student.FirstName) ? existing.FirstName : student.FirstName.Trim();
-                existing.LastName = string.IsNullOrWhiteSpace(student.LastName) ? existing.LastName : student.LastName.Trim();
+                if (!InputValidation.TryValidateOptionalText(student.FirstName, "First name", InputValidation.NameMaxLength, out var firstName, out var firstError))
+                {
+                    TempData["ErrorMessage"] = firstError;
+                    return RedirectToAction(nameof(Students), new { search });
+                }
+                if (!InputValidation.TryValidateOptionalText(student.LastName, "Last name", InputValidation.NameMaxLength, out var lastName, out var lastError))
+                {
+                    TempData["ErrorMessage"] = lastError;
+                    return RedirectToAction(nameof(Students), new { search });
+                }
+                existing.FirstName = string.IsNullOrEmpty(firstName) ? existing.FirstName : firstName;
+                existing.LastName = string.IsNullOrEmpty(lastName) ? existing.LastName : lastName;
                 existing.FullName = $"{existing.FirstName} {existing.LastName}".Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            existing.StudentNumber = requestedStudentNumber;
+            existing.Username = requestedUsername;
+
+            if (validNewPassword is not null)
             {
                 var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<object>();
-                existing.PasswordHash = hasher.HashPassword(new object(), newPassword.Trim());
+                existing.PasswordHash = hasher.HashPassword(new object(), validNewPassword);
             }
 
             await _context.SaveChangesAsync();
