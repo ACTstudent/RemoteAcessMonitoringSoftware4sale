@@ -1097,23 +1097,34 @@ select.is-saving {
 
 /* Session Control: the lab-wide session, shown above each student's own. */
 .lab-session-banner {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-left: 4px solid var(--accent-emerald);
-    border-radius: 1rem;
-    padding: 1rem 1.25rem;
+    background: linear-gradient(135deg, #f8fcf9 0%, #ffffff 100%);
+    border: 1px solid rgba(40, 103, 68, 0.22);
+    border-radius: 14px;
+    padding: 0.9rem 1.15rem;
+    box-shadow: var(--shadow-card);
 }
 
 .lab-session-banner > i {
-    color: var(--accent-emerald);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--cams-success-tint);
+    color: var(--cams-success-ink);
+    font-size: 1.2rem !important;
 }
 
 .lab-session-banner.is-paused {
-    border-left-color: var(--cams-warning);
+    background: linear-gradient(135deg, #fffcf2 0%, #ffffff 100%);
+    border-color: rgba(180, 83, 9, 0.28);
 }
 
 .lab-session-banner.is-paused > i {
-    color: var(--cams-warning);
+    background: var(--cams-warning-tint);
+    color: var(--cams-warning-ink);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1342,83 +1353,102 @@ select.is-saving {
    message shoved the page down and stayed until the user clicked it away. They
    now float clear of the layout and retire on their own.
    --------------------------------------------------------------------------- */
-/* Top centre, where the eye already is, rather than tucked in the corner
-   beside the account menu where a notice was easy to miss. */
+/* Bottom-right corner so notifications never cover top headers, action
+   buttons, or open modals. */
 .cams-toast-region {
     position: fixed;
-    top: 1rem;
-    left: 50%;
-    transform: translateX(-50%);
+    bottom: 1.25rem;
+    right: 1.25rem;
+    left: auto;
+    top: auto;
+    transform: none;
     z-index: 1080;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    width: min(30rem, calc(100vw - 2rem));
+    gap: 0.65rem;
+    width: min(26rem, calc(100vw - 2rem));
     pointer-events: none;
 }
 
 .cams-toast {
     position: relative;
     display: flex;
-    align-items: flex-start;
-    gap: 0.7rem;
-    padding: 0.9rem 1rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 0.95rem 0.95rem;
     overflow: hidden;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--card-border);
-    border-left: 4px solid var(--cams-success);
-    background: #fff;
-    box-shadow: 0 14px 34px rgba(32, 59, 40, 0.18);
+    border-radius: 14px;
+    border: 1px solid rgba(47, 125, 79, 0.22);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 32px rgba(24, 48, 34, 0.14), 0 2px 6px rgba(24, 48, 34, 0.06);
     pointer-events: auto;
-    animation: cams-toast-in 0.22s ease-out both;
+    animation: cams-toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cams-toast:has(.cams-toast-title) {
+    align-items: flex-start;
 }
 
 .cams-toast.is-leaving {
-    animation: cams-toast-out 0.22s ease-in both;
+    animation: cams-toast-out 0.18s ease-in both;
 }
 
 @keyframes cams-toast-in {
-    from { opacity: 0; transform: translateY(-14px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes cams-toast-out {
-    from { opacity: 1; transform: translateY(0); }
-    to { opacity: 0; transform: translateY(-14px); }
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(8px) scale(0.98); }
 }
 
 .cams-toast-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
-    font-size: 1.05rem;
-    line-height: 1.35;
-    color: var(--cams-success);
+    border-radius: 10px;
+    font-size: 1rem;
+    line-height: 1;
+    background: var(--cams-success-tint);
+    color: var(--cams-success-ink);
 }
 
 .cams-toast-text {
     margin: 0;
     flex: 1 1 auto;
-    font-size: 0.9rem;
-    font-weight: 600;
-    line-height: 1.35;
+    font-size: 0.875rem;
+    font-weight: 550;
+    line-height: 1.4;
     color: var(--text-main);
     overflow-wrap: anywhere;
 }
 
 .cams-toast-close {
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
     border: 0;
     background: transparent;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     line-height: 1;
-    padding: 0.3rem;
-    border-radius: var(--radius-sm);
+    padding: 0;
+    border-radius: 8px;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .cams-toast-close:hover {
     color: var(--text-main);
-    background: rgba(40, 103, 68, 0.12);
+    background: rgba(40, 103, 68, 0.1);
 }
 
 /* Shows how long is left before the toast retires. */
@@ -1426,34 +1456,36 @@ select.is-saving {
     position: absolute;
     left: 0;
     bottom: 0;
-    height: 3px;
+    height: 2.5px;
     width: 100%;
     transform-origin: left center;
     background: var(--cams-success);
-    opacity: 0.35;
+    opacity: 0.45;
 }
 
 .cams-toast-error {
-    border-left-color: var(--cams-danger);
-}
-
-.cams-toast-error .cams-toast-icon,
-.cams-toast-error .cams-toast-progress {
-    color: var(--cams-danger);
-    background: var(--cams-danger);
+    border-color: rgba(185, 28, 28, 0.24);
 }
 
 .cams-toast-error .cams-toast-icon {
-    background: transparent;
+    background: var(--cams-danger-tint);
+    color: var(--cams-danger-ink);
+}
+
+.cams-toast-error .cams-toast-progress {
+    background: var(--cams-danger);
+}
+
+.cams-toast-error .cams-toast-close:hover {
+    background: rgba(185, 28, 28, 0.1);
 }
 
 @media (max-width: 575.98px) {
     .cams-toast-region {
-        top: 0.75rem;
-        left: 1rem;
-        right: 1rem;
+        bottom: 0.85rem;
+        left: 0.85rem;
+        right: 0.85rem;
         width: auto;
-        transform: none;
     }
 }
 
@@ -1759,12 +1791,13 @@ summary:focus-visible,
 /* Notices survive their toast. A teacher looking at a workstation when one
    appeared can still find out what it said. */
 .cams-toast-history {
-    max-width: 22rem;
+    max-width: 24rem;
     margin-top: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
+    padding: 0.65rem 0.9rem;
+    border-radius: 12px;
     background: var(--card-bg);
     border: 1px solid var(--card-border);
+    box-shadow: var(--shadow-card);
     font-size: 0.8125rem;
 }
 

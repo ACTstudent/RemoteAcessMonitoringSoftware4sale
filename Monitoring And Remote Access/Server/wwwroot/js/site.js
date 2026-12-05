@@ -351,10 +351,13 @@ window.CamsToast = (function () {
         toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
         toast.setAttribute('data-toast-timeout', String(timeout));
 
-        var icon = document.createElement('i');
-        icon.className = 'cams-toast-icon bi ' +
-            (settings.icon || (type === 'error' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill'));
+        var icon = document.createElement('span');
+        icon.className = 'cams-toast-icon';
         icon.setAttribute('aria-hidden', 'true');
+        var iconGlyph = document.createElement('i');
+        iconGlyph.className = 'bi ' +
+            (settings.icon || (type === 'error' ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill'));
+        icon.appendChild(iconGlyph);
 
         var body = document.createElement('div');
         body.className = 'cams-toast-body';
