@@ -170,22 +170,22 @@
                     <div class="modal-body py-4">
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="edit-student-number-@s.Id">Student ID Number</label>
-                            <input type="text" id="edit-student-number-@s.Id" name="StudentNumber" class="form-control filter-control" value="@s.StudentNumber" required />
+                            <input type="text" id="edit-student-number-@s.Id" name="StudentNumber" class="form-control filter-control" value="@s.StudentNumber" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" title="Up to 20 characters starting with a letter or number (letters, numbers, ., _, or - only; no spaces)" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="edit-student-fullname-@s.Id">Full Name</label>
-                            <input type="text" id="edit-student-fullname-@s.Id" name="FullName" class="form-control filter-control" value="@s.FullName" required />
+                            <input type="text" id="edit-student-fullname-@s.Id" name="FullName" class="form-control filter-control" value="@s.FullName" maxlength="100" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="edit-student-username-@s.Id">Username</label>
-                            <input type="text" id="edit-student-username-@s.Id" name="Username" class="form-control filter-control" value="@s.Username" required />
+                            <input type="text" id="edit-student-username-@s.Id" name="Username" class="form-control filter-control" value="@s.Username" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="2 to 50 characters starting with a letter or number; letters, numbers, ., _, -, or @@ only (no spaces)" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="edit-student-password-@s.Id">New Password <span class="text-muted font-normal">(Leave blank to keep current)</span></label>
-                            <input type="password" id="edit-student-password-@s.Id" name="newPassword" class="form-control filter-control" placeholder="Optional new password" />
+                            <input type="password" id="edit-student-password-@s.Id" name="newPassword" class="form-control filter-control" minlength="8" maxlength="256" placeholder="Optional new password (min 8 chars)" />
                         </div>
                     </div>
                     <div class="modal-footer border-0 pt-0">
@@ -227,15 +227,15 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="add-student-number">Student ID Number</label>
-                            <input type="text" id="add-student-number" name="StudentNumber" class="form-control filter-control" maxlength="50" placeholder="Made for you if blank" />
+                            <input type="text" id="add-student-number" name="StudentNumber" class="form-control filter-control" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" title="Optional; up to 20 characters starting with a letter or number (letters, numbers, ., _, or - only; no spaces)" placeholder="Made for you if blank" />
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="add-student-username">Username</label>
-                            <input type="text" id="add-student-username" name="Username" class="form-control filter-control" maxlength="50" placeholder="Made from the name if blank" />
+                            <input type="text" id="add-student-username" name="Username" class="form-control filter-control" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="Optional; 2 to 50 characters starting with a letter or number (letters, numbers, ., _, -, or @@; no spaces)" placeholder="Made from the name if blank" />
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="add-student-password">Password <span class="text-danger">*</span></label>
-                            <input type="password" id="add-student-password" name="PasswordHash" class="form-control filter-control" minlength="8" required autocomplete="new-password" aria-describedby="add-student-password-hint" />
+                            <input type="password" id="add-student-password" name="PasswordHash" class="form-control filter-control" minlength="8" maxlength="256" required autocomplete="new-password" aria-describedby="add-student-password-hint" />
                             <div id="add-student-password-hint" class="form-text">At least 8 characters.</div>
                         </div>
                         <div class="col-sm-6">

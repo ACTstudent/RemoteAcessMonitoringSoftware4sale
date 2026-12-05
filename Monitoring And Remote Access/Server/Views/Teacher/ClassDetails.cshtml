@@ -117,19 +117,19 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label" for="teacher-classdetails-first-name">First name</label>
-                                    <input id="teacher-classdetails-first-name" name="firstName" class="form-control" required />
+                                    <input id="teacher-classdetails-first-name" name="firstName" class="form-control" maxlength="100" required />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="teacher-classdetails-last-name">Last name</label>
-                                    <input id="teacher-classdetails-last-name" name="lastName" class="form-control" required />
+                                    <input id="teacher-classdetails-last-name" name="lastName" class="form-control" maxlength="100" required />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="teacher-classdetails-username">Username <span class="text-muted">(optional)</span></label>
-                                    <input id="teacher-classdetails-username" name="username" class="form-control" />
+                                    <input id="teacher-classdetails-username" name="username" class="form-control" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="Optional; 2 to 50 characters starting with a letter or number (letters, numbers, ., _, -, or @@; no spaces)" />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="teacher-classdetails-password">Password</label>
-                                    <input id="teacher-classdetails-password" name="password" type="password" minlength="8" class="form-control" required />
+                                    <input id="teacher-classdetails-password" name="password" type="password" minlength="8" maxlength="256" class="form-control" required />
                                 </div>
                             </div>
                             <div class="d-flex justify-content-end gap-2 mt-4">
@@ -148,10 +148,10 @@
                                     <thead><tr><th>First</th><th>Last</th><th>Username</th><th>Password</th></tr></thead>
                                     <tbody id="teacherClassBulkRows">
                                         <tr>
-                                            <td><input aria-label="First name" name="bulkFirstNames" class="form-control form-control-sm" /></td>
-                                            <td><input aria-label="Last name" name="bulkLastNames" class="form-control form-control-sm" /></td>
-                                            <td><input aria-label="Username (optional)" name="bulkUserNames" class="form-control form-control-sm" /></td>
-                                            <td><input aria-label="Password" name="bulkPasswords" type="password" minlength="8" class="form-control form-control-sm" /></td>
+                                            <td><input aria-label="First name" name="bulkFirstNames" class="form-control form-control-sm" maxlength="100" /></td>
+                                            <td><input aria-label="Last name" name="bulkLastNames" class="form-control form-control-sm" maxlength="100" /></td>
+                                            <td><input aria-label="Username (optional)" name="bulkUserNames" class="form-control form-control-sm" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="Optional; 2 to 50 characters starting with a letter or number (no spaces)" /></td>
+                                            <td><input aria-label="Password" name="bulkPasswords" type="password" minlength="8" maxlength="256" class="form-control form-control-sm" /></td>
                                         </tr>
                                     </tbody>
                                 </table>
