@@ -298,13 +298,13 @@ public class LabSessionLifecycleServiceTests
     }
 
     // A student cannot sign in before the teacher has started the lab, and a
-    // refused sign-in leaves the workstation record untouched.
+    // second attempt does not leave a rejected workstation record behind.
     [Fact]
-    public async Task SignIn_IsRefusedWhileNoLabIsRunning()
+    public async Task SignIn_IsRefusedUntilTheTeacherStartsTheLab()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new ApplicationDbContext(options);
-        var student = new Student { StudentNumber = "STU-WAIT", Username = "waiting", PasswordHash = "hash", Status = "Active" };
+        var student = new Student { StudentNumber = "STU-WAIT", Username = "wait", PasswordHash = "hash", Status = "Active" };
         db.Add(student);
         await db.SaveChangesAsync();
         var hub = QuietHub();
@@ -383,5 +383,27 @@ public class LabSessionLifecycleServiceTests
 
         Assert.InRange(elapsed, 0, 5);
         Assert.False(elapsed >= session.MaxDurationMinutes!.Value * 60);
+    }
+
+    [Fact]
+    public async Task EnsureStudentSession_JoinsPaused_WhenLabIsPaused()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new ApplicationDbContext(options);
+        var student = new Student { StudentNumber = "STU-PAUSED", Username = "paused-joiner", PasswordHash = "hash", Status = "Active" };
+        db.Add(student);
+        await db.SaveChangesAsync();
+        var hub = QuietHub();
+        var lab = new SessionManagerService(hub.Object);
+        var service = new LabSessionLifecycleService(db, hub.Object, lab: lab);
+
+        await service.StartAllSessionsAsync(null);
+        await service.PauseAllSessionsAsync();
+
+        var session = await service.EnsureStudentSessionAsync(student.Id, "LAB-PC-09", "127.0.0.1");
+
+        Assert.Equal("Paused", session.Status);
+        Assert.NotNull(session.PauseTime);
+        Assert.True(session.IsActive);
     }
 }

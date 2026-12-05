@@ -182,6 +182,8 @@ public sealed class WorkstationRegistrationService : IWorkstationRegistrationSer
             var student = await _db.Students.Include(item => item.Class)
                 .FirstAsync(item => item.Id == studentId, cancellationToken);
             var rule = await RuleForNewSessionAsync(cancellationToken);
+            var labPaused = string.Equals(_lab?.Snapshot().Status, LabSessionStatus.Paused, StringComparison.OrdinalIgnoreCase);
+            var now = DateTime.UtcNow;
             var session = new LabSession
             {
                 StudentId = studentId,
@@ -193,8 +195,9 @@ public sealed class WorkstationRegistrationService : IWorkstationRegistrationSer
                 SessionRuleId = rule?.SessionRuleId,
                 PCName = pcName,
                 IPAddress = ipAddress,
-                StartTime = DateTime.UtcNow,
-                Status = LabSessionStatus.Running,
+                StartTime = now,
+                PauseTime = labPaused ? now : null,
+                Status = labPaused ? LabSessionStatus.Paused : LabSessionStatus.Running,
                 IsActive = true,
                 MaxDurationMinutes = rule?.MaxDurationMinutes
             };

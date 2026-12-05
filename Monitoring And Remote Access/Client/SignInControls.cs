@@ -155,7 +155,7 @@ namespace Client
         }
     }
 
-    internal enum LineGlyph { Person, Lock, Eye, EyeOff }
+    internal enum LineGlyph { Person, Lock, Eye, EyeOff, Alert, Info, Server }
 
     /// <summary>
     /// Small outline icons drawn with GDI+ on a 24-unit grid. Drawn rather than
@@ -224,6 +224,32 @@ namespace Client
                     }
                     g.DrawEllipse(pen, 9, 9, 6, 6);
                     if (_glyph == LineGlyph.EyeOff) g.DrawLine(pen, 4, 4, 20, 20);
+                    break;
+
+                case LineGlyph.Alert:
+                    using (var tri = new GraphicsPath())
+                    {
+                        tri.AddLine(12, 3, 21.5f, 20);
+                        tri.AddLine(21.5f, 20, 2.5f, 20);
+                        tri.CloseFigure();
+                        g.DrawPath(pen, tri);
+                    }
+                    g.DrawLine(pen, 12, 9.5f, 12, 14f);
+                    g.DrawEllipse(pen, 11.4f, 16.8f, 1.2f, 1.2f);
+                    break;
+
+                case LineGlyph.Info:
+                    g.DrawEllipse(pen, 3, 3, 18, 18);
+                    g.DrawLine(pen, 12, 11, 12, 16.5f);
+                    g.DrawEllipse(pen, 11.4f, 7.2f, 1.2f, 1.2f);
+                    break;
+
+                case LineGlyph.Server:
+                    using (var monitor = Shapes.RoundedRect(new RectangleF(3, 4, 18, 12), 2))
+                        g.DrawPath(pen, monitor);
+                    g.DrawLine(pen, 9, 16, 9, 20);
+                    g.DrawLine(pen, 15, 16, 15, 20);
+                    g.DrawLine(pen, 6.5f, 20, 17.5f, 20);
                     break;
             }
         }

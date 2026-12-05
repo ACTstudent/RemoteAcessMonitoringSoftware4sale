@@ -61,12 +61,29 @@ public sealed class LabSessionLifecycleService
             if (!duration.HasValue || duration.Value <= 0 || GetElapsedSeconds(session, now) < duration.Value * 60) continue;
             End(session, now); ended++;
         }
-        if (ended == 0) return 0;
+        if (ended == 0)
+        {
+            if (_lab is { IsLabOpen: true } &&
+                !await _db.LabSessions.AnyAsync(s => s.IsActive && s.Status != LabSessionStatus.Ended, cancellationToken))
+            {
+                var labRule = _lab.LabRuleId is int labRuleId
+                    ? await _db.SessionRules.AsNoTracking().FirstOrDefaultAsync(r => r.SessionRuleId == labRuleId && r.IsActive, cancellationToken)
+                    : await _db.SessionRules.AsNoTracking().FirstOrDefaultAsync(r => r.IsActive && r.IsDefault, cancellationToken);
+                if (labRule is { MaxDurationMinutes: > 0 } && _lab.ElapsedSeconds >= labRule.MaxDurationMinutes * 60)
+                    _lab.EndSession();
+            }
+            return 0;
+        }
         var closedRemoteSessions = await CloseRemoteSessionsAsync(sessions.Where(s => !s.IsActive), cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyRemoteSessionsClosedAsync(closedRemoteSessions, cancellationToken);
         await _hub.Clients.Users(sessions.Where(s => !s.IsActive).Select(s => s.StudentId.ToString()).Distinct().ToList())
             .SendAsync(HubEventNames.SessionEnded, cancellationToken);
+        if (_lab is { IsLabOpen: true } &&
+            !await _db.LabSessions.AnyAsync(s => s.IsActive && s.Status != LabSessionStatus.Ended, cancellationToken))
+        {
+            _lab.EndSession();
+        }
         return ended;
     }
 

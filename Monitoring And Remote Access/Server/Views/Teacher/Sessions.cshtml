@@ -8,40 +8,54 @@
     var totalSessions = Model.Count();
 }
 
-<!-- Header Row -->
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div class="d-flex align-items-center gap-3">
-        <div>
-            <h2 class="page-title">Session Control</h2>
-            <p class="text-muted mb-0 small">Pause freezes student PCs, Resume restores access, and End restarts connected student PCs.</p>
-        </div>
-    </div>
-    <div class="d-flex flex-wrap gap-2 justify-content-end">
-        <form asp-action="GlobalStartSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="Resume all paused sessions and **restore student access to their computers**?" data-confirm-title="Resume all sessions" data-confirm-label="Resume" data-confirm-variant="success">@Html.AntiForgeryToken()<button class="btn btn-success rounded-pill px-3"><i class="bi bi-play-fill"></i> Resume all sessions</button></form>
-        <form asp-action="GlobalPauseSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="Pause every active session? **Student PCs freeze behind a full-screen waiting message** until you resume." data-confirm-title="Pause all sessions" data-confirm-label="Pause PCs" data-confirm-variant="warning">@Html.AntiForgeryToken()<button class="btn btn-warning rounded-pill px-3"><i class="bi bi-pause-fill"></i> Pause all sessions</button></form>
-        <form asp-action="GlobalEndSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="End all sessions and restart every connected student PC in 10 seconds? Open applications close and **unsaved work can be lost**. Ended sessions cannot be resumed." data-confirm-title="End sessions and restart PCs" data-confirm-label="End and restart PCs">@Html.AntiForgeryToken()<button class="btn btn-danger rounded-pill px-3"><i class="bi bi-arrow-clockwise"></i> End &amp; restart PCs</button></form>
-
-    </div>
-</div>
-
 @{
     // The lab itself, which runs from the moment it is started - before any
     // student signs in. The table below lists each student's own session, so
     // without this a freshly started lab looked like nothing had happened.
     var lab = (Shared.Contracts.GlobalSessionMessage)ViewBag.GlobalSession;
+    var labSummary = (Server.Models.LabSessionSummary)ViewBag.Lab;
     var labOpen = lab.Status is "Running" or "Paused";
     var labPaused = lab.Status == "Paused";
     var labSignedIn = (int)ViewBag.SignedInStudents;
+    var canResume = labPaused || pausedSessions > 0;
+    var canPause = (labOpen && !labPaused) || activeSessions > 0;
+    var canEnd = labOpen || activeSessions > 0 || pausedSessions > 0;
 }
-<partial name="~/Views/Shared/_LabSessionBanner.cshtml" model="(Server.Models.LabSessionSummary)ViewBag.Lab" />
+
+<!-- Header Row -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <div>
+            <h2 class="page-title">Session Control</h2>
+            <p class="text-muted mb-0 small">Pause freezes student PCs, Resume restores access, and End closes the lab (and restarts connected student PCs).</p>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+        <form asp-action="GlobalStartSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="Resume all paused sessions and **restore student access to their computers**?" data-confirm-title="Resume all sessions" data-confirm-label="Resume" data-confirm-variant="success">@Html.AntiForgeryToken()<button class="btn btn-success rounded-pill px-3" disabled="@(!canResume ? "disabled" : null)"><i class="bi bi-play-fill"></i> Resume all sessions</button></form>
+        <form asp-action="GlobalPauseSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="Pause the lab and freeze active student PCs behind a full-screen waiting message until you resume?" data-confirm-title="Pause all sessions" data-confirm-label="Pause PCs" data-confirm-variant="warning">@Html.AntiForgeryToken()<button class="btn btn-warning rounded-pill px-3" disabled="@(!canPause ? "disabled" : null)"><i class="bi bi-pause-fill"></i> Pause all sessions</button></form>
+        @if (labSignedIn > 0)
+        {
+            <form asp-action="GlobalEndSession" method="post" data-confirm-subject="All students &middot; All computers" data-confirm="End all sessions and restart every connected student PC in 10 seconds? Open applications close and **unsaved work can be lost**. Ended sessions cannot be resumed." data-confirm-title="End sessions and restart PCs" data-confirm-label="End and restart PCs">@Html.AntiForgeryToken()<button class="btn btn-danger rounded-pill px-3" disabled="@(!canEnd ? "disabled" : null)"><i class="bi bi-arrow-clockwise"></i> End &amp; restart PCs</button></form>
+        }
+        else
+        {
+            <form asp-action="GlobalEndSession" method="post" data-confirm-subject="Open lab session" data-confirm="Close the open lab session? Students will not be able to sign in until you start a new session." data-confirm-title="End lab session" data-confirm-label="End lab session">@Html.AntiForgeryToken()<button class="btn btn-danger rounded-pill px-3" disabled="@(!canEnd ? "disabled" : null)"><i class="bi bi-stop-circle"></i> End lab session</button></form>
+        }
+    </div>
+</div>
+
+<div data-lab-status="@labSummary.Status" data-lab-elapsed="@labSummary.ElapsedSeconds" data-lab-refresh-on-students="true">
+    <partial name="~/Views/Shared/_LabSessionBanner.cshtml" model="labSummary" />
+</div>
 
 <!-- Metric Summary Cards -->
 <div class="row g-4 mb-4">
     <div class="col-md-4">
-        <div class="metric-card metric-card-emerald d-flex justify-content-between align-items-center">
+        <div class="metric-card metric-card-emerald h-100 d-flex justify-content-between align-items-center">
             <div>
-                <div class="metric-title">Active Running Sessions</div>
+                <div class="metric-title">Running Student Sessions</div>
                 <div class="metric-value text-success">@activeSessions</div>
+                <div class="metric-note">@(labOpen && !labPaused && activeSessions == 0 ? "Lab open · awaiting sign-ins" : "Active on student PCs")</div>
             </div>
             <div class="metric-icon-box bg-success text-white">
                 <i class="bi bi-play-circle-fill fs-3"></i>
@@ -49,10 +63,11 @@
         </div>
     </div>
     <div class="col-md-4">
-        <div class="metric-card d-flex justify-content-between align-items-center">
+        <div class="metric-card h-100 d-flex justify-content-between align-items-center">
             <div>
                 <div class="metric-title">Paused Sessions</div>
                 <div class="metric-value text-warning">@pausedSessions</div>
+                <div class="metric-note">@(labPaused && pausedSessions == 0 ? "Lab paused · awaiting sign-ins" : "Temporarily frozen")</div>
             </div>
             <div class="metric-icon-box bg-warning text-dark">
                 <i class="bi bi-pause-circle-fill fs-3"></i>
@@ -60,10 +75,11 @@
         </div>
     </div>
     <div class="col-md-4">
-        <div class="metric-card d-flex justify-content-between align-items-center">
+        <div class="metric-card h-100 d-flex justify-content-between align-items-center">
             <div>
                 <div class="metric-title">Total Lab Logs</div>
                 <div class="metric-value text-dark">@totalSessions</div>
+                <div class="metric-note">Recorded student sessions</div>
             </div>
             <div class="metric-icon-box">
                 <i class="bi bi-journal-text fs-3"></i>
@@ -91,6 +107,60 @@
                 </tr>
             </thead>
             <tbody>
+                @if (labOpen && activeSessions == 0 && pausedSessions == 0)
+                {
+                    <tr data-crud-item data-status="@(labPaused ? "Paused" : "Running")">
+                        <td class="fw-bold text-emerald-700 font-monospace">#LAB</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="user-avatar-circle" style="width: 30px; height: 30px; font-size: 0.8rem;">
+                                    <i class="bi bi-people-fill"></i>
+                                </div>
+                                <div>
+                                    <span class="fw-bold text-dark">All Students</span>
+                                    <span class="d-block small text-muted">Open on Client &mdash; sign in with CAMS Student Client to join</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="font-monospace fw-semibold text-emerald-700">
+                            <i class="bi bi-pc-display me-1"></i> All Stations
+                        </td>
+                        <td>@((labSummary.StartedAtUtc ?? DateTime.UtcNow).ToDisplayLocal().ToString("MMM dd, hh:mm tt"))</td>
+                        <td>
+                            @if (labPaused)
+                            {
+                                <span class="badge bg-warning text-dark rounded-pill px-3 py-1"><i class="bi bi-pause-circle-fill me-1"></i> Paused</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success rounded-pill px-3 py-1"><i class="bi bi-play-circle-fill me-1"></i> Running</span>
+                            }
+                        </td>
+                        <td>@(labPaused ? "Paused" : "Active")</td>
+                        <td>
+                            <div class="d-flex justify-content-end gap-1">
+                                @if (labPaused)
+                                {
+                                    <form asp-action="GlobalStartSession" method="post" class="form-inline-action" data-confirm-subject="Open lab session" data-confirm="Resume the lab session and restore student access?" data-confirm-title="Resume lab session" data-confirm-label="Resume" data-confirm-variant="success">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-sm btn-outline-emerald rounded-pill px-3 me-1">Resume</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="GlobalPauseSession" method="post" class="form-inline-action" data-confirm-subject="Open lab session" data-confirm="Pause the lab so students join into a pause screen until resumed?" data-confirm-title="Pause lab session" data-confirm-label="Pause" data-confirm-variant="warning">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-sm btn-outline-warning rounded-pill px-3 me-1">Pause</button>
+                                    </form>
+                                }
+                                <form asp-action="GlobalEndSession" method="post" class="form-inline-action" data-confirm-subject="Open lab session" data-confirm="Close the open lab session? Students will not be able to sign in until you start a new session." data-confirm-title="End lab session" data-confirm-label="End lab">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-outline-danger rounded-pill px-3">End</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
                 @foreach (var s in Model)
                 {
                     <tr data-crud-item data-status="@(s.Status == "Running" || s.Status == "Paused" ? s.Status : "Ended")">
@@ -143,7 +213,7 @@
                         </td>
                     </tr>
                 }
-                @if (!Model.Any())
+                @if (!Model.Any() && !(labOpen && activeSessions == 0 && pausedSessions == 0))
                 {
                     <tr>
                         <td colspan="7" class="text-center empty-state"><i class="bi bi-journal-text empty-state-icon" aria-hidden="true"></i><span class="empty-state-message">No session logs found. Click "Start New Session" above.</span></td>
@@ -213,3 +283,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/lab-status.js" asp-append-version="true"></script>
+}
