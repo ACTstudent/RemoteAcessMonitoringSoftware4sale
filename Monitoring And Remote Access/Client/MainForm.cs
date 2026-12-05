@@ -1108,55 +1108,66 @@ namespace Client
 
         private void ShowServerUrlDialog()
         {
-            // Same chrome as ShowMessage: a brand header band over a light body.
+            int inset = Dp(24);
+            int width = Dp(450);
+            int fieldWidth = width - inset * 2;
+
             var prompt = new Form
             {
                 Text = "Server address",
-                ClientSize = new Size(470, 224),
-                StartPosition = FormStartPosition.Manual,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
                 MinimizeBox = false,
+                ShowIcon = false,
                 ShowInTaskbar = false,
                 BackColor = SurfaceCard,
                 Font = new Font("Segoe UI", 9.75f),
-                TopMost = this.TopMost   // else the top-most gate covers it
+                TopMost = this.TopMost
             };
-            var promptHeader = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = BrandDark };
-            promptHeader.Controls.Add(new Label
-            {
-                Text = "Server address",
-                Font = new Font("Segoe UI", 13, FontStyle.Bold),
-                ForeColor = Color.White,
-                AutoSize = true,
-                Location = new Point(22, 17)
-            });
-            prompt.Controls.Add(promptHeader);
 
+            int headerHeight = Dp(76);
+            var header = CreateDialogHeader(
+                width, headerHeight, inset,
+                SignInTint, Color.FromArgb(214, 235, 217), SignInInk, SignInMuted,
+                Color.FromArgb(221, 232, 223), LineGlyph.Server,
+                "CONNECTION", "Server address",
+                Dp);
+            header.Height = headerHeight;
+
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = SurfaceCard };
             var lbl = new Label
             {
-                Text = "Ask your teacher for this address. It looks like:\nhttps://192.168.1.100:5000/remoteMonitoringHub",
-                Location = new Point(22, 80),
-                MaximumSize = new Size(426, 0),
+                Text = "Ask your teacher for this address (for example: https://192.168.1.100:5000/remoteMonitoringHub).",
+                Location = new Point(inset, Dp(18)),
+                MaximumSize = new Size(fieldWidth, 0),
                 ForeColor = TextMuted,
-                Font = new Font("Segoe UI", 9.5f),
+                Font = new Font("Segoe UI", 9.25f),
                 AutoSize = true
             };
+
             var txt = new TextBox
             {
-                Text = "https://localhost:5000/remoteMonitoringHub",
-                Location = new Point(22, 126),
-                Width = 426,
-                Height = 30,
-                BorderStyle = BorderStyle.FixedSingle,
-                BackColor = SurfaceCard,
-                ForeColor = TextMain,
-                Font = new Font("Segoe UI", 10)
+                Text = new ClientSettingsStore().LoadOrDefault().ServerUrl ?? "https://localhost:5000/remoteMonitoringHub",
+                Font = new Font("Segoe UI", 10f),
+                ForeColor = TextMain
             };
-            var btnOk = BrandButton("Save and retry", BrandEmerald);
-            btnOk.Location = new Point(298, 170);
-            btnOk.Size = new Size(150, 38);
-            btnOk.FlatAppearance.BorderSize = 0;
+            var urlField = new RoundedField(txt)
+            {
+                Size = new Size(fieldWidth, Dp(40)),
+                Padding = new Padding(Dp(12), 0, Dp(12), 0),
+                BackColor = SurfaceCard,
+                BorderColor = SignInFieldBorder,
+                FocusColor = SignInButton,
+                Radius = Dp(9)
+            };
+            int lblBottom = Dp(18) + TextRenderer.MeasureText(lbl.Text, lbl.Font, new Size(fieldWidth, int.MaxValue), TextFormatFlags.WordBreak).Height;
+            urlField.Location = new Point(inset, lblBottom + Dp(12));
+            body.Controls.AddRange(new Control[] { lbl, urlField });
+
+            var footer = CreateDialogFooter(inset, Dp(68), SignInTint, Color.FromArgb(221, 232, 223));
+            var btnCancel = CreateDialogButton("Cancel", primary: false, Dp(38));
+            btnCancel.Click += (_, _) => prompt.Close();
+            var btnOk = CreateDialogButton("Save and retry", primary: true, Dp(38));
             btnOk.Click += (_, _) =>
             {
                 if (!ClientSettingsStore.TryNormalizeServerUrl(txt.Text.Trim(), out var serverUrl, out var error))
@@ -1178,7 +1189,15 @@ namespace Client
                 prompt.Close();
                 BtnLogin_Click(null, EventArgs.Empty);
             };
-            prompt.Controls.AddRange(new Control[] { lbl, txt, btnOk });
+            footer.Controls.Add(btnOk);
+            footer.Controls.Add(btnCancel);
+
+            prompt.Controls.Add(body);
+            prompt.Controls.Add(footer);
+            prompt.Controls.Add(header);
+            prompt.ClientSize = new Size(width, headerHeight + urlField.Bottom + Dp(20) + footer.Height);
+            prompt.AcceptButton = btnOk;
+            prompt.CancelButton = btnCancel;
             CenterDialogOnScreen(prompt);
             prompt.ShowDialog(this);
         }
@@ -1789,158 +1808,228 @@ namespace Client
         /// <summary>How serious a client message is.</summary>
         private enum DialogTone { Info, Warning, Danger }
 
-        /// <summary>
-        /// Rounds a control's corners. --radius-lg is 16px for cards and modals in
-        /// the design system; WinForms has no radius property, so the shape is a
-        /// clipping region.
-        /// </summary>
-        private static void RoundCorners(Control control, int radius)
-        {
-            var r = radius * 2;
-            var path = new System.Drawing.Drawing2D.GraphicsPath();
-            var w = control.Width;
-            var h = control.Height;
-            path.AddArc(0, 0, r, r, 180, 90);
-            path.AddArc(w - r - 1, 0, r, r, 270, 90);
-            path.AddArc(w - r - 1, h - r - 1, r, r, 0, 90);
-            path.AddArc(0, h - r - 1, r, r, 90, 90);
-            path.CloseFigure();
-            control.Region = new Region(path);
-        }
+        private static int ScalePx(int pixels, float dpi = 96f) => (int)Math.Round(pixels * (dpi / 96f));
 
-        /// <summary>
-        /// A pill button, the shape the design system uses everywhere outside compact
-        /// table rows. Primary is always emerald: "one primary action per task area -
-        /// if two things are emerald, one of them is wrong". Secondary is the neutral
-        /// outline used for cancel and back.
-        /// </summary>
-        private static Button PillButton(string text, bool primary)
+        private static RoundedButton CreateDialogButton(string text, bool primary, int height)
         {
-            var button = new Button
+            var font = new Font("Segoe UI", 9.75f, FontStyle.Bold);
+            var button = new RoundedButton
             {
                 Text = text,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Cursor = Cursors.Hand,
-                AutoSize = false,
-                Height = 40,
+                Font = font,
+                Radius = Math.Max(8, height / 4),
+                Height = height,
+                Width = Math.Max(104, TextRenderer.MeasureText(text, font).Width + 36),
                 Margin = new Padding(8, 0, 0, 0),
-                BackColor = primary ? BrandEmerald : SurfaceCard,
-                ForeColor = primary ? Color.White : Color.FromArgb(68, 64, 60)
+                BackColor = primary ? SignInButton : SurfaceCard,
+                HoverColor = primary ? SignInButtonHover : Color.FromArgb(244, 247, 244),
+                ForeColor = primary ? Color.White : TextMain,
+                BorderColor = primary ? Color.Empty : SignInFieldBorder
             };
-            button.Width = Math.Max(116, TextRenderer.MeasureText(text, button.Font).Width + 40);
-            button.FlatAppearance.BorderSize = primary ? 0 : 1;
-            button.FlatAppearance.BorderColor = primary ? BrandEmerald : Color.FromArgb(218, 212, 201);
-            button.FlatAppearance.MouseOverBackColor = primary
-                ? Color.FromArgb(19, 107, 49)      // --accent-emerald-hover
-                : Color.FromArgb(246, 243, 237);
-            button.HandleCreated += (_, _) => RoundCorners(button, button.Height / 2);
             return button;
         }
 
-        /// <summary>
-        /// The chrome every CAMS client dialog shares, built to match the portal's
-        /// themed modal: a brand gradient header, a body that opens with a severity
-        /// pill, and a footer divided by a hairline.
-        ///
-        /// The header is the brand gradient whatever the severity. That is the
-        /// portal's rule and it matters: severity travels in the pill, which carries
-        /// a word as well as a colour, because "status is never carried by colour
-        /// alone" - a red header alone says nothing to someone who cannot see red.
-        /// </summary>
-        private static Form BuildDialogShell(string heading, string message, DialogTone tone, out FlowLayoutPanel footer, bool topMost = false)
+        private static Panel CreateDialogHeader(
+            int width,
+            int headerHeight,
+            int pad,
+            Color headerBg,
+            Color badgeBg,
+            Color accentInk,
+            Color eyebrowColor,
+            Color dividerColor,
+            LineGlyph glyph,
+            string eyebrow,
+            string heading,
+            Func<int, int> scale)
         {
-            const int width = 470;
-            const int pad = 22;          // --space-5, the modal body padding
-            const int headerHeight = 64;
-
-            var (pillText, pillInk, pillBack) = tone switch
+            var header = new Panel { Dock = DockStyle.Top, Height = headerHeight, BackColor = headerBg };
+            header.Paint += (_, pe) =>
             {
-                DialogTone.Danger => ("Problem", Color.FromArgb(185, 28, 28), Color.FromArgb(253, 236, 236)),
-                DialogTone.Warning => ("Check this", Color.FromArgb(180, 83, 9), Color.FromArgb(253, 243, 231)),
-                _ => ("Information", Color.FromArgb(138, 97, 23), Color.FromArgb(251, 243, 227))
+                using var line = new Pen(dividerColor, 1f);
+                pe.Graphics.DrawLine(line, 0, header.Height - 1, header.Width, header.Height - 1);
+            };
+
+            int badgeSize = scale(40);
+            var badge = new Panel
+            {
+                Size = new Size(badgeSize, badgeSize),
+                Location = new Point(pad, (headerHeight - badgeSize) / 2),
+                BackColor = headerBg
+            };
+            badge.Paint += (_, pe) =>
+            {
+                pe.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var path = Shapes.RoundedRect(new RectangleF(0, 0, badge.Width - 1, badge.Height - 1), scale(10));
+                using var brush = new SolidBrush(badgeBg);
+                pe.Graphics.FillPath(brush, path);
+            };
+
+            int iconSize = scale(20);
+            var icon = new LineIcon
+            {
+                Glyph = glyph,
+                ForeColor = accentInk,
+                BackColor = badgeBg,
+                Bounds = new Rectangle((badgeSize - iconSize) / 2, (badgeSize - iconSize) / 2, iconSize, iconSize)
+            };
+            badge.Controls.Add(icon);
+
+            int textLeft = badge.Right + scale(14);
+            int maxTextWidth = Math.Max(scale(140), width - textLeft - pad);
+            var eyebrowFont = new Font("Segoe UI", 8f, FontStyle.Bold);
+            var titleFont = new Font("Segoe UI", 12.25f, FontStyle.Bold);
+
+            var lblEyebrow = new Label
+            {
+                Text = eyebrow.ToUpperInvariant(),
+                Font = eyebrowFont,
+                ForeColor = eyebrowColor,
+                BackColor = Color.Transparent,
+                AutoSize = true
+            };
+            var lblHeading = new Label
+            {
+                Text = heading,
+                Font = titleFont,
+                ForeColor = TextMain,
+                BackColor = Color.Transparent,
+                AutoSize = true,
+                MaximumSize = new Size(maxTextWidth, 0)
+            };
+
+            int headingHeight = TextRenderer.MeasureText(heading, titleFont, new Size(maxTextWidth, int.MaxValue), TextFormatFlags.WordBreak).Height;
+            int totalTextHeight = lblEyebrow.PreferredHeight + scale(2) + headingHeight;
+            int textTop = Math.Max(scale(12), (headerHeight - totalTextHeight) / 2);
+
+            lblEyebrow.Location = new Point(textLeft, textTop);
+            lblHeading.Location = new Point(textLeft, textTop + lblEyebrow.PreferredHeight + scale(2));
+
+            header.Controls.AddRange(new Control[] { badge, lblEyebrow, lblHeading });
+            return header;
+        }
+
+        private static FlowLayoutPanel CreateDialogFooter(int pad, int height, Color backColor, Color dividerColor)
+        {
+            var footer = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = height,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                BackColor = backColor,
+                Padding = new Padding(pad, Math.Max(8, (height - ScalePx(38)) / 2), pad, 0)
+            };
+            footer.Paint += (_, pe) =>
+            {
+                using var line = new Pen(dividerColor, 1f);
+                pe.Graphics.DrawLine(line, 0, 0, footer.Width, 0);
+            };
+            return footer;
+        }
+
+        /// <summary>
+        /// Shared modern dialog shell matching the Sign-In and Change Password screens:
+        /// native FixedDialog frame, soft tone-tinted header with vector badge,
+        /// tightly measured body copy, and crisp RoundedButton footer.
+        /// </summary>
+        private static Form BuildDialogShell(
+            string heading,
+            string message,
+            DialogTone tone,
+            out FlowLayoutPanel footer,
+            bool topMost = false,
+            string? windowTitle = null,
+            string? eyebrowOverride = null)
+        {
+            var (defaultEyebrow, headerBg, badgeBg, accentInk, eyebrowInk, dividerColor, glyph) = tone switch
+            {
+                DialogTone.Danger => (
+                    "Action required",
+                    Color.FromArgb(254, 242, 242),
+                    Color.FromArgb(254, 226, 226),
+                    Color.FromArgb(185, 28, 28),
+                    Color.FromArgb(153, 27, 27),
+                    Color.FromArgb(245, 214, 214),
+                    LineGlyph.Alert),
+                DialogTone.Warning => (
+                    "Check this",
+                    Color.FromArgb(255, 251, 235),
+                    Color.FromArgb(254, 243, 199),
+                    Color.FromArgb(180, 83, 9),
+                    Color.FromArgb(146, 64, 14),
+                    Color.FromArgb(243, 226, 182),
+                    LineGlyph.Alert),
+                _ => (
+                    "Notice",
+                    SignInTint,
+                    Color.FromArgb(214, 235, 217),
+                    SignInInk,
+                    SignInMuted,
+                    Color.FromArgb(221, 232, 223),
+                    LineGlyph.Info)
             };
 
             var dialog = new Form
             {
-                Text = heading,
+                Text = string.IsNullOrWhiteSpace(windowTitle) ? heading : windowTitle,
                 StartPosition = FormStartPosition.Manual,
+                ShowIcon = false,
                 ShowInTaskbar = false,
-                FormBorderStyle = FormBorderStyle.None,   // the header below is the title bar
+                FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
                 MinimizeBox = false,
                 BackColor = SurfaceCard,
                 Font = new Font("Segoe UI", 9.75f),
-                // Must match the owner. A top-most window outranks every ordinary
-                // one - including its own modal child - so while the sign-in guard
-                // holds the main window top-most, a plain dialog is drawn behind it
-                // and the student sees a frozen screen with the message hidden.
                 TopMost = topMost
             };
 
-            // Header: linear-gradient(135deg, --sidebar-bg, --sidebar-active-bg)
-            var header = new Panel { Dock = DockStyle.Top, Height = headerHeight };
-            header.Paint += (_, pe) =>
-            {
-                using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(
-                    header.ClientRectangle, BrandDark, Color.FromArgb(29, 92, 46), 135f);
-                pe.Graphics.FillRectangle(brush, header.ClientRectangle);
-            };
-            header.Controls.Add(new Label
-            {
-                Text = heading,
-                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
-                ForeColor = Color.White,
-                BackColor = Color.Transparent,
-                AutoSize = true,
-                MaximumSize = new Size(width - (pad * 2), 0),
-                Location = new Point(pad, 19)
-            });
+            float dpi = dialog.DeviceDpi > 0 ? dialog.DeviceDpi : 96f;
+            int S(int px) => ScalePx(px, dpi);
 
-            // Severity pill: colour and a word, never colour on its own.
-            var pill = new Label
-            {
-                Text = pillText,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = pillInk,
-                BackColor = pillBack,
-                AutoSize = false,
-                Height = 24,
-                Width = TextRenderer.MeasureText(pillText, new Font("Segoe UI", 8.5f, FontStyle.Bold)).Width + 26,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(pad, headerHeight + pad)
-            };
-            pill.HandleCreated += (_, _) => RoundCorners(pill, pill.Height / 2);
+            int width = S(448);
+            int pad = S(22);
+            string displayHeading = string.IsNullOrWhiteSpace(heading) ? (windowTitle ?? "Notice") : heading.Trim();
+            string eyebrow = string.IsNullOrWhiteSpace(eyebrowOverride) ? defaultEyebrow : eyebrowOverride.Trim();
 
+            var titleFont = new Font("Segoe UI", 12.25f, FontStyle.Bold);
+            int maxHeadingWidth = width - pad - S(40) - S(14) - pad;
+            int measuredHeadingHeight = TextRenderer.MeasureText(displayHeading, titleFont, new Size(maxHeadingWidth, int.MaxValue), TextFormatFlags.WordBreak).Height;
+            int headerHeight = Math.Max(S(74), measuredHeadingHeight + S(44));
+
+            var header = CreateDialogHeader(
+                width, headerHeight, pad,
+                headerBg, badgeBg, accentInk, eyebrowInk, dividerColor,
+                glyph, eyebrow, displayHeading, S);
+
+            var bodyFont = new Font("Segoe UI", 10.25f);
+            int contentWidth = width - pad * 2;
+            int measuredBodyHeight = TextRenderer.MeasureText(
+                string.IsNullOrEmpty(message) ? " " : message,
+                bodyFont,
+                new Size(contentWidth, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+
+            var bodyPanel = new Panel { Dock = DockStyle.Fill, BackColor = SurfaceCard };
             var body = new Label
             {
                 Text = message,
-                Font = new Font("Segoe UI", 10.5f),
+                Font = bodyFont,
                 ForeColor = TextMain,
                 AutoSize = true,
-                MaximumSize = new Size(width - (pad * 2), 0),
-                Location = new Point(pad, headerHeight + pad + 24 + 14)
+                MaximumSize = new Size(contentWidth, 0),
+                Location = new Point(pad, S(18))
             };
+            bodyPanel.Controls.Add(body);
 
-            var divider = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(243, 239, 232) };
-            footer = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 68,
-                FlowDirection = FlowDirection.RightToLeft,   // first added sits rightmost
-                BackColor = SurfaceCard,
-                Padding = new Padding(pad, 14, pad, 16)
-            };
+            int bodyHeight = S(18) + Math.Max(S(24), measuredBodyHeight) + S(20);
+            int footerHeight = S(64);
+            footer = CreateDialogFooter(pad, footerHeight, Color.FromArgb(248, 250, 248), Color.FromArgb(228, 234, 229));
 
-            dialog.Controls.Add(pill);
-            dialog.Controls.Add(body);
+            dialog.Controls.Add(bodyPanel);
             dialog.Controls.Add(footer);
-            dialog.Controls.Add(divider);
             dialog.Controls.Add(header);
-            dialog.ClientSize = new Size(
-                width,
-                headerHeight + pad + 24 + 14 + Math.Max(40, body.Height) + 18 + 1 + 68);
-            dialog.HandleCreated += (_, _) => RoundCorners(dialog, 16);   // --radius-lg
+            dialog.ClientSize = new Size(width, headerHeight + bodyHeight + footerHeight);
             CenterDialogOnScreen(dialog);
             return dialog;
         }
@@ -1971,9 +2060,9 @@ namespace Client
 
         internal static void ShowStartupMessage(string message, bool error = false)
         {
-            using var dialog = BuildDialogShell("CAMS", message,
+            using var dialog = BuildDialogShell("CAMS Student Client", message,
                 error ? DialogTone.Danger : DialogTone.Info, out var footer, topMost: true);
-            var ok = PillButton("OK", primary: true);
+            var ok = CreateDialogButton("OK", primary: true, ScalePx(36, dialog.DeviceDpi));
             ok.DialogResult = DialogResult.OK;
             footer.Controls.Add(ok);
             dialog.AcceptButton = ok;
@@ -1996,14 +2085,14 @@ namespace Client
         {
             var dialog = BuildDialogShell(heading, message, tone, out var footer, topMost: this.TopMost);
 
-            Button Action(string text, DialogResult value, bool primary)
+            RoundedButton Action(string text, DialogResult value, bool primary)
             {
-                var button = PillButton(text, primary);
+                var button = CreateDialogButton(text, primary, Dp(36));
                 button.Click += (_, _) => { dialog.DialogResult = value; };
                 return button;
             }
 
-            Button accept, cancel;
+            RoundedButton accept, cancel;
             switch (buttons)
             {
                 case MessageBoxButtons.YesNo:
@@ -2038,14 +2127,22 @@ namespace Client
                 _sessionScreen.ShowNotice($"{(string.IsNullOrWhiteSpace(heading) ? title : heading)}: {message}");
                 return;
             }
-            var dialog = BuildDialogShell(heading, message, warning ? DialogTone.Danger : DialogTone.Info, out var footer);
-            dialog.Text = title;
-            dialog.TopMost = true;
+            var eyebrow = warning ? title : "Notification";
+            var displayHeading = string.IsNullOrWhiteSpace(heading) ? title : heading;
+            var dialog = BuildDialogShell(
+                displayHeading,
+                message,
+                warning ? DialogTone.Warning : DialogTone.Info,
+                out var footer,
+                topMost: true,
+                windowTitle: title,
+                eyebrowOverride: eyebrow);
 
-            var ok = PillButton("I understand", primary: true);
+            var ok = CreateDialogButton("I understand", primary: true, Dp(36));
             ok.Click += (_, _) => dialog.Close();
             footer.Controls.Add(ok);
             dialog.AcceptButton = ok;
+            dialog.CancelButton = ok;
             dialog.Show(this);
         }
 
