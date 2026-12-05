@@ -180,7 +180,7 @@
                 <div class="modal-body py-4">
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small" for="computers-laboratory-station-name">Laboratory Station Name <span class="text-danger">*</span></label>
-                        <input id="computers-laboratory-station-name" type="text" name="LaboratoryStation" class="form-control filter-control" required placeholder="e.g. Unit 01 - Station A" />
+                        <input id="computers-laboratory-station-name" type="text" name="LaboratoryStation" class="form-control filter-control" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9 ._-]*" title="Start with a letter or number; letters, numbers, spaces, ., _, or - only (max 50 characters)" required placeholder="e.g. Unit 01 - Station A" />
                     </div>
 
                     <div class="mb-3">
@@ -231,7 +231,7 @@
                     <div class="modal-body py-4">
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="computers-laboratory-station-name-@c.ComputerId">Laboratory Station Name</label>
-                            <input id="computers-laboratory-station-name-@c.ComputerId" type="text" name="LaboratoryStation" class="form-control filter-control" value="@c.LaboratoryStation" required />
+                            <input id="computers-laboratory-station-name-@c.ComputerId" type="text" name="LaboratoryStation" class="form-control filter-control" value="@c.LaboratoryStation" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9 ._-]*" title="Start with a letter or number; letters, numbers, spaces, ., _, or - only (max 50 characters)" required />
                         </div>
 
                         <div class="mb-3">

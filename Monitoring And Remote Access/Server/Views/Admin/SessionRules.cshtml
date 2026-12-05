@@ -115,7 +115,7 @@
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="edit-rule-duration-@id">Max Duration (Minutes) <span class="text-danger">*</span></label>
-                            <input id="edit-rule-duration-@id" type="number" name="MaxDurationMinutes" min="1" value="@r.MaxDurationMinutes" required class="form-control filter-control" />
+                            <input id="edit-rule-duration-@id" type="number" name="MaxDurationMinutes" min="1" max="1440" value="@r.MaxDurationMinutes" required class="form-control filter-control" />
                         </div>
 
                         @* An unticked box posts nothing, and the rule model defaults Active,
@@ -171,12 +171,12 @@
                 <div class="modal-body py-4">
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small" for="sessionrules-rule-name">Rule Name <span class="text-danger">*</span></label>
-                        <input id="sessionrules-rule-name" type="text" name="Name" class="form-control filter-control" required placeholder="e.g. Standard 45-min Class Rule" />
+                        <input id="sessionrules-rule-name" type="text" name="Name" class="form-control filter-control" maxlength="100" required placeholder="e.g. Standard 45-min Class Rule" />
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small" for="sessionrules-max-duration-minutes">Max Duration (Minutes) <span class="text-danger">*</span></label>
-                        <input id="sessionrules-max-duration-minutes" type="number" name="MaxDurationMinutes" min="1" class="form-control filter-control" required value="45" />
+                        <input id="sessionrules-max-duration-minutes" type="number" name="MaxDurationMinutes" min="1" max="1440" class="form-control filter-control" required value="45" />
                     </div>
 
                     <div class="form-check mb-2">
