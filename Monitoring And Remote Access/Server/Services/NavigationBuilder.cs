@@ -99,19 +99,11 @@ public static class NavigationBuilder
         // teacher shares with the administrator.
         Sections: new NavSection[]
         {
-            // The teacher's own page leads: it is where a teacher lands after
-            // logging in. The lab-wide Dashboard and the lab-wide Classes,
-            // which the administrator's menu opens with, follow it.
-            //
-            // "My Classroom" rather than a bare "Dashboard": the lab-wide
-            // overview beneath it is also a dashboard, and two links both
-            // reading Dashboard told a teacher nothing about which one they
-            // wanted.
+            // The teacher's unified Dashboard leads (where a teacher lands after
+            // logging in).
             new NavSection(null, new[]
             {
-                new NavItem("My Classroom", "speedometer2", "Dashboard", "Teacher"),
-                LabDashboard,
-                LabClasses
+                new NavItem("Dashboard", "grid-fill", "Dashboard", "Teacher")
             }),
             new NavSection("Laboratory Control", new[]
             {
@@ -119,7 +111,7 @@ public static class NavigationBuilder
                 new NavItem("Live Monitoring", "camera-video-fill", "Monitoring", "Teacher"),
                 LabComputers
             }),
-            new NavSection("My Classes", new[]
+            new NavSection("Classes & People", new[]
             {
                 // Its own icon: with the folder, this group and the lab-wide
                 // Classes link were the same picture in the collapsed sidebar.
@@ -127,7 +119,9 @@ public static class NavigationBuilder
                     AlsoActiveOn: new[] { "ClassDetails", "ClassAnalytics" }),
                 new NavItem("My Students", "people-fill", "Students", "Teacher",
                     AlsoActiveOn: new[] { "StudentDetails" }),
-                new NavItem("Class Restrictions", "slash-circle-fill", "Restrictions", "Teacher")
+                new NavItem("Class Restrictions", "slash-circle-fill", "Restrictions", "Teacher"),
+                Teachers,
+                Students
             }),
             new NavSection("Monitoring Records", new[]
             {
@@ -140,7 +134,6 @@ public static class NavigationBuilder
                     AlsoActiveOn: new[] { "ActivityTimeline" }),
                 new NavItem("Lab Utilization", "bar-chart-fill", "LabUtilization", "Teacher")
             }),
-            new NavSection("People", new[] { Teachers, Students }),
             PoliciesSection(),
             new NavSection(null, new[] { AccountSettings(Teacher) })
         })

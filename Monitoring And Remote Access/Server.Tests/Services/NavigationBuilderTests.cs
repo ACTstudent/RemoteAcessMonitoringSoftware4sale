@@ -22,18 +22,19 @@ public class NavigationBuilderTests
 
     public static TheoryData<string> Portals => new() { NavigationBuilder.Admin, NavigationBuilder.Teacher };
 
-    // Classes are not people. The link used to sit in the People group beside
-    // Teachers and Students.
-    [Theory]
-    [MemberData(nameof(Portals))]
-    public void Classes_StandsOutsideThePeopleGroup(string portal)
+    // Classes are not people. On the admin menu, the link stands with Dashboard
+    // outside the People group; on the teacher menu, the top Classes link was removed.
+    [Fact]
+    public void Classes_StandsOutsideThePeopleGroup()
     {
-        var menu = Menu(portal);
-
-        var people = Assert.Single(menu.Sections, section => section.Label == "People");
+        var adminMenu = Menu(NavigationBuilder.Admin);
+        var people = Assert.Single(adminMenu.Sections, section => section.Label == "People");
         Assert.DoesNotContain(people.Items, item => item.Text == "Classes");
-        Assert.Contains(menu.Sections.Where(section => section.Label != "People").SelectMany(section => section.Items),
+        Assert.Contains(adminMenu.Sections[0].Items,
             item => item is { Text: "Classes", Action: "Classes", Controller: "Admin" });
+
+        var teacherLinks = Links(Menu(NavigationBuilder.Teacher)).ToList();
+        Assert.DoesNotContain(teacherLinks, item => item is { Text: "Classes", Action: "Classes", Controller: "Admin" });
     }
 
     [Fact]
@@ -43,9 +44,10 @@ public class NavigationBuilderTests
         Assert.Equal(new[] { "Teachers", "Students", "Admin Accounts" }, admin.Items.Select(item => item.Text));
         Assert.Contains(admin.Items, item => item is { Text: "Admin Accounts", Action: "AdminAccounts", Controller: "Admin" });
 
-        // A teacher manages teachers and students, never administrators.
-        var teacher = Assert.Single(Menu(NavigationBuilder.Teacher).Sections, section => section.Label == "People");
-        Assert.Equal(new[] { "Teachers", "Students" }, teacher.Items.Select(item => item.Text));
+        // Teacher combines My Classes and People into Classes & People, never administrators.
+        var teacher = Assert.Single(Menu(NavigationBuilder.Teacher).Sections, section => section.Label == "Classes & People");
+        Assert.Equal(new[] { "My Class List", "My Students", "Class Restrictions", "Teachers", "Students" },
+            teacher.Items.Select(item => item.Text));
     }
 
     // A teacher used to have "Workstations" and "Computers": the same machines
@@ -97,8 +99,8 @@ public class NavigationBuilderTests
         var records = Assert.Single(menu.Sections, section => section.Label == "Monitoring Records");
         Assert.Equal(new[] { "Alerts", "Records", "Browser History", "Remote History", "Timeline", "Lab Utilization" },
             records.Items.Select(item => item.Text));
-        var mine = Assert.Single(menu.Sections, section => section.Label == "My Classes");
-        Assert.Equal(new[] { "My Class List", "My Students", "Class Restrictions" }, mine.Items.Select(item => item.Text));
+        var mine = Assert.Single(menu.Sections, section => section.Label == "Classes & People");
+        Assert.Equal(new[] { "My Class List", "My Students", "Class Restrictions", "Teachers", "Students" }, mine.Items.Select(item => item.Text));
     }
 
     // A link standing alone between two dropdowns reads as a stray. Each menu
@@ -119,7 +121,7 @@ public class NavigationBuilderTests
     [Fact]
     public void EachMenu_OpensWithThatRolesHomePage()
     {
-        Assert.Equal(new[] { "My Classroom", "Dashboard", "Classes" },
+        Assert.Equal(new[] { "Dashboard" },
             Menu(NavigationBuilder.Teacher).Sections[0].Items.Select(item => item.Text));
         Assert.Equal(new[] { "Dashboard", "Classes" },
             Menu(NavigationBuilder.Admin).Sections[0].Items.Select(item => item.Text));

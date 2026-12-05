@@ -34,6 +34,12 @@
         location.reload();
     };
 
+    const reloadOnStudentEvent = () => {
+        if (card.dataset.labRefreshOnStudents !== 'true') return;
+        if (document.querySelector('.modal.show, form[data-cams-submitting="true"]')) return;
+        location.reload();
+    };
+
     // A teacher viewing the Dashboard already has the portal's connection
     // (teacher-alert-badge.js); an administrator's pages have none, so one is
     // opened here. The hub puts administrators in the group that hears this.
@@ -50,4 +56,8 @@
         connection.start().catch(() => { /* the page still shows the state it was rendered with */ });
     }
     connection.on('GlobalSessionState', onState);
+    if (card.dataset.labRefreshOnStudents === 'true') {
+        connection.on('StudentConnected', reloadOnStudentEvent);
+        connection.on('StudentDisconnected', reloadOnStudentEvent);
+    }
 })();

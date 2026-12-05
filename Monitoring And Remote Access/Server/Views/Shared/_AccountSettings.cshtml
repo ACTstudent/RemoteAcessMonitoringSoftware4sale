@@ -6,6 +6,7 @@
 *@
 @{
     var profile = Model.Profile;
+    var minPasswordLength = Model.IsTeacher ? 8 : 12;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
@@ -46,8 +47,8 @@
                     }
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="profileUsername">Username</label>
-                        <input id="profileUsername" type="text" name="Username" class="form-control filter-control" value="@profile.Username" maxlength="50" autocomplete="username" required />
-                        <div class="form-text">You log in with this username.</div>
+                        <input id="profileUsername" type="text" name="Username" class="form-control filter-control" value="@profile.Username" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="2 to 50 characters starting with a letter or number; letters, numbers, ., _, -, or @@ only (no spaces)" autocomplete="username" required />
+                        <div class="form-text">You log in with this username (2–50 characters, no spaces).</div>
                     </div>
                     @if (Model.IsTeacher)
                     {
@@ -58,7 +59,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold" for="profileContactNumber">Contact Number</label>
-                                <input id="profileContactNumber" type="text" name="ContactNumber" class="form-control filter-control" value="@profile.ContactNumber" maxlength="50" autocomplete="tel" />
+                                <input id="profileContactNumber" type="text" name="ContactNumber" class="form-control filter-control" value="@profile.ContactNumber" maxlength="50" pattern="[0-9+\-\s\(\).]*[0-9][0-9+\-\s\(\).]*" title="Digits, spaces, +, -, parentheses, or dots (at least one digit)" autocomplete="tel" />
                             </div>
                         </div>
                     }
@@ -86,16 +87,16 @@
                     @Html.AntiForgeryToken()
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="settingsCurrentPassword">Current Password</label>
-                        <input id="settingsCurrentPassword" type="password" name="CurrentPassword" class="form-control filter-control" autocomplete="current-password" required />
+                        <input id="settingsCurrentPassword" type="password" name="CurrentPassword" class="form-control filter-control" maxlength="256" autocomplete="current-password" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold" for="settingsNewPassword">New Password</label>
-                        <input id="settingsNewPassword" type="password" name="NewPassword" class="form-control filter-control" minlength="8" autocomplete="new-password" required />
-                        <div class="form-text">Use at least 8 characters.</div>
+                        <input id="settingsNewPassword" type="password" name="NewPassword" class="form-control filter-control" minlength="@minPasswordLength" maxlength="256" autocomplete="new-password" required />
+                        <div class="form-text">Use at least @minPasswordLength characters.</div>
                     </div>
                     <div class="mb-4">
                         <label class="form-label fw-semibold" for="settingsConfirmPassword">Confirm New Password</label>
-                        <input id="settingsConfirmPassword" type="password" name="ConfirmPassword" class="form-control filter-control" minlength="8" autocomplete="new-password" required />
+                        <input id="settingsConfirmPassword" type="password" name="ConfirmPassword" class="form-control filter-control" minlength="@minPasswordLength" maxlength="256" autocomplete="new-password" required />
                     </div>
                     <button type="submit" class="btn btn-emerald rounded-pill px-4 text-white">Change Password</button>
                 </form>
