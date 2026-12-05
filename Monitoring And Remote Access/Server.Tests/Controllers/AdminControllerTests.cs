@@ -270,7 +270,7 @@ public class AdminControllerTests
         await db.SaveChangesAsync();
 
         // 1. Create admin
-        var createResult = await controller.CreateAdmin(new Admin { Username = "admin2", FullName = "Second Administrator", PasswordHash = "pass123456" });
+        var createResult = await controller.CreateAdmin(new Admin { Username = "admin2", FullName = "Second Administrator", PasswordHash = "adminPass1234" });
         Assert.IsType<RedirectToActionResult>(createResult);
         var created = await db.Admins.FirstOrDefaultAsync(a => a.Username == "admin2");
         Assert.NotNull(created);
@@ -324,7 +324,7 @@ public class AdminControllerTests
             FirstName = "Maria",
             LastName = "Santos",
             Username = "msantos",
-            PasswordHash = "pass123",
+            PasswordHash = "pass1234",
             Email = "msantos@pardo.edu.ph",
             Status = "Active"
         });
@@ -1468,5 +1468,75 @@ public class AdminControllerTests
         var top = Assert.IsAssignableFrom<IReadOnlyList<TopWebsite>>((object)controller.ViewBag.TopWebsites);
         Assert.Equal(new[] { new TopWebsite("example.org", 2), new TopWebsite("school.edu", 1) }, top);
         Assert.Null((object?)controller.ViewBag.TopApps);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateAdmin_RejectPasswordsUnder12Characters()
+    {
+        using var db = GetDbContext();
+        var controller = CreateController(db);
+
+        await controller.CreateAdmin(new Admin
+        {
+            Username = "adminshort",
+            FullName = "Short Password Admin",
+            PasswordHash = "only11chars"
+        });
+        Assert.Null(await db.Admins.FirstOrDefaultAsync(a => a.Username == "adminshort"));
+        Assert.Contains("12", controller.TempData["ErrorMessage"]?.ToString());
+
+        var existing = new Admin { Username = "adminok", FullName = "Valid Admin", PasswordHash = "hash", IsActive = true };
+        db.Admins.Add(existing);
+        await db.SaveChangesAsync();
+
+        await controller.UpdateAdmin(new Admin { Id = existing.Id, Username = "adminok", FullName = "Valid Admin" }, "shortpass11");
+        Assert.Contains("12", controller.TempData["ErrorMessage"]?.ToString());
+        Assert.Equal("hash", (await db.Admins.FindAsync(existing.Id))!.PasswordHash);
+    }
+
+    [Fact]
+    public async Task CrudValidation_RejectsBadTeacherSessionRuleComputerAndRestrictionInputs()
+    {
+        using var db = GetDbContext();
+        var controller = CreateController(db);
+
+        await controller.CreateTeacher(new Teacher
+        {
+            FirstName = "Bad",
+            LastName = "Teacher",
+            Username = "bad username",
+            PasswordHash = "validpass1"
+        });
+        Assert.Empty(db.Teachers);
+
+        await controller.CreateTeacher(new Teacher
+        {
+            FirstName = "Short",
+            LastName = "Pass",
+            Username = "validuser",
+            PasswordHash = "short7"
+        });
+        Assert.Empty(db.Teachers);
+
+        await controller.CreateSessionRule(new SessionRule
+        {
+            Name = "Too Long",
+            MaxDurationMinutes = 2000
+        });
+        Assert.Empty(db.SessionRules);
+
+        await controller.CreateComputer(new Computer
+        {
+            LaboratoryStation = "-BadStation!"
+        });
+        Assert.Empty(db.Computers);
+
+        await controller.CreateRestriction(new RestrictionRule
+        {
+            RuleType = "Website",
+            Mode = "Block",
+            Target = "invalid domain with spaces"
+        });
+        Assert.Empty(db.RestrictionRules);
     }
 }
