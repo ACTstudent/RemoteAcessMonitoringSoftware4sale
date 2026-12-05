@@ -242,10 +242,10 @@
                             <thead><tr><th>First</th><th>Last</th><th>Username <span class="text-muted">(optional)</span></th><th>Password</th></tr></thead>
                             <tbody id="adminStudentBulkRows">
                                 <tr>
-                                    <td><input aria-label="First name" name="bulkFirstNames" class="form-control form-control-sm filter-control" /></td>
-                                    <td><input aria-label="Last name" name="bulkLastNames" class="form-control form-control-sm filter-control" /></td>
-                                    <td><input aria-label="Username (optional)" name="bulkUserNames" class="form-control form-control-sm filter-control" /></td>
-                                    <td><input aria-label="Password" name="bulkPasswords" type="password" minlength="8" class="form-control form-control-sm filter-control" /></td>
+                                    <td><input aria-label="First name" name="bulkFirstNames" class="form-control form-control-sm filter-control" maxlength="100" /></td>
+                                    <td><input aria-label="Last name" name="bulkLastNames" class="form-control form-control-sm filter-control" maxlength="100" /></td>
+                                    <td><input aria-label="Username (optional)" name="bulkUserNames" class="form-control form-control-sm filter-control" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="Optional; 2 to 50 characters starting with a letter or number (no spaces)" /></td>
+                                    <td><input aria-label="Password" name="bulkPasswords" type="password" minlength="8" maxlength="256" class="form-control form-control-sm filter-control" /></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -287,15 +287,15 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="students-student-id-lrn-number">Student ID / LRN Number</label>
-                            <input id="students-student-id-lrn-number" type="text" name="StudentNumber" class="form-control filter-control" maxlength="50" placeholder="Made for you if blank" />
+                            <input id="students-student-id-lrn-number" type="text" name="StudentNumber" class="form-control filter-control" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" title="Optional; up to 20 characters starting with a letter or number (letters, numbers, ., _, or - only; no spaces)" placeholder="Made for you if blank" />
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="students-username">Username</label>
-                            <input id="students-username" type="text" name="Username" class="form-control filter-control" maxlength="50" placeholder="Made from the name if blank" />
+                            <input id="students-username" type="text" name="Username" class="form-control filter-control" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="Optional; 2 to 50 characters starting with a letter or number (letters, numbers, ., _, -, or @@; no spaces)" placeholder="Made from the name if blank" />
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-semibold text-muted small" for="students-password">Password <span class="text-danger">*</span></label>
-                            <input id="students-password" type="password" name="PasswordHash" class="form-control filter-control" minlength="8" required autocomplete="new-password" aria-describedby="students-password-hint" />
+                            <input id="students-password" type="password" name="PasswordHash" class="form-control filter-control" minlength="8" maxlength="256" required autocomplete="new-password" aria-describedby="students-password-hint" />
                             <div id="students-password-hint" class="form-text">At least 8 characters.</div>
                         </div>
                         <div class="col-sm-6">
@@ -337,22 +337,22 @@
                     <div class="modal-body py-4">
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="students-student-id-number-@s.Id">Student ID Number</label>
-                            <input id="students-student-id-number-@s.Id" type="text" name="StudentNumber" class="form-control filter-control" value="@s.StudentNumber" required />
+                            <input id="students-student-id-number-@s.Id" type="text" name="StudentNumber" class="form-control filter-control" value="@s.StudentNumber" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" title="Up to 20 characters starting with a letter or number (letters, numbers, ., _, or - only; no spaces)" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="students-full-name-@s.Id">Full Name</label>
-                            <input id="students-full-name-@s.Id" type="text" name="FullName" class="form-control filter-control" value="@s.FullName" required />
+                            <input id="students-full-name-@s.Id" type="text" name="FullName" class="form-control filter-control" value="@s.FullName" maxlength="100" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="students-username-@s.Id">Username</label>
-                            <input id="students-username-@s.Id" type="text" name="Username" class="form-control filter-control" value="@s.Username" required />
+                            <input id="students-username-@s.Id" type="text" name="Username" class="form-control filter-control" value="@s.Username" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="2 to 50 characters starting with a letter or number; letters, numbers, ., _, -, or @@ only (no spaces)" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="students-new-password-leave-blank-to-keep-current-@s.Id">New Password <span class="text-muted font-normal">(Leave blank to keep current)</span></label>
-                            <input id="students-new-password-leave-blank-to-keep-current-@s.Id" type="password" name="newPassword" class="form-control filter-control" placeholder="Optional new password" />
+                            <input id="students-new-password-leave-blank-to-keep-current-@s.Id" type="password" name="newPassword" class="form-control filter-control" minlength="8" maxlength="256" placeholder="Optional new password (min 8 chars)" />
                         </div>
                     </div>
                     <div class="modal-footer border-0 pt-0">

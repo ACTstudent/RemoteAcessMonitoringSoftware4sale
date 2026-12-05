@@ -178,32 +178,33 @@
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold text-muted small" for="teachers-first-name">First Name <span class="text-danger">*</span></label>
-                            <input id="teachers-first-name" type="text" name="FirstName" class="form-control filter-control" required placeholder="First Name" />
+                            <input id="teachers-first-name" type="text" name="FirstName" class="form-control filter-control" maxlength="100" required placeholder="First Name" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold text-muted small" for="teachers-last-name">Last Name <span class="text-danger">*</span></label>
-                            <input id="teachers-last-name" type="text" name="LastName" class="form-control filter-control" required placeholder="Last Name" />
+                            <input id="teachers-last-name" type="text" name="LastName" class="form-control filter-control" maxlength="100" required placeholder="Last Name" />
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small" for="teachers-username">Username <span class="text-danger">*</span></label>
-                        <input id="teachers-username" type="text" name="Username" class="form-control filter-control" required placeholder="Username" />
+                        <input id="teachers-username" type="text" name="Username" class="form-control filter-control" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="2 to 50 characters starting with a letter or number; letters, numbers, ., _, -, or @@ only (no spaces)" required placeholder="Username" />
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small" for="teachers-password">Password <span class="text-danger">*</span></label>
-                        <input id="teachers-password" type="password" name="PasswordHash" class="form-control filter-control" required placeholder="••••••••" />
+                        <input id="teachers-password" type="password" name="PasswordHash" class="form-control filter-control" minlength="8" maxlength="256" required placeholder="At least 8 characters" />
+                        <div class="form-text">At least 8 characters.</div>
                     </div>
 
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold text-muted small" for="teachers-email-address">Email Address</label>
-                            <input id="teachers-email-address" type="email" name="Email" class="form-control filter-control" placeholder="teacher@pardo.edu.ph" />
+                            <input id="teachers-email-address" type="email" name="Email" class="form-control filter-control" maxlength="100" placeholder="teacher@pardo.edu.ph" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold text-muted small" for="teachers-contact-number">Contact Number</label>
-                            <input id="teachers-contact-number" type="text" name="ContactNumber" class="form-control filter-control" placeholder="0917XXXXXXX" />
+                            <input id="teachers-contact-number" type="text" name="ContactNumber" class="form-control filter-control" maxlength="50" pattern="[0-9+\-\s\(\).]*[0-9][0-9+\-\s\(\).]*" title="Digits, spaces, +, -, parentheses, or dots (at least one digit)" placeholder="0917XXXXXXX" />
                         </div>
                     </div>
                     @* No status field: a new account starts active, and the row's
@@ -238,32 +239,32 @@
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-muted small" for="teachers-first-name-@t.TeacherId">First Name</label>
-                                <input id="teachers-first-name-@t.TeacherId" type="text" name="FirstName" class="form-control filter-control" value="@t.FirstName" required />
+                                <input id="teachers-first-name-@t.TeacherId" type="text" name="FirstName" class="form-control filter-control" value="@t.FirstName" maxlength="100" required />
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-muted small" for="teachers-last-name-@t.TeacherId">Last Name</label>
-                                <input id="teachers-last-name-@t.TeacherId" type="text" name="LastName" class="form-control filter-control" value="@t.LastName" required />
+                                <input id="teachers-last-name-@t.TeacherId" type="text" name="LastName" class="form-control filter-control" value="@t.LastName" maxlength="100" required />
                             </div>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="teachers-username-@t.TeacherId">Username</label>
-                            <input id="teachers-username-@t.TeacherId" type="text" name="Username" class="form-control filter-control" value="@t.Username" required />
+                            <input id="teachers-username-@t.TeacherId" type="text" name="Username" class="form-control filter-control" value="@t.Username" minlength="2" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._@@-]*" title="2 to 50 characters starting with a letter or number; letters, numbers, ., _, -, or @@ only (no spaces)" required />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold text-muted small" for="teachers-new-password-leave-blank-to-keep-current-@t.TeacherId">New Password <span class="text-muted font-normal">(Leave blank to keep current)</span></label>
-                            <input id="teachers-new-password-leave-blank-to-keep-current-@t.TeacherId" type="password" name="newPassword" class="form-control filter-control" placeholder="Optional new password" />
+                            <input id="teachers-new-password-leave-blank-to-keep-current-@t.TeacherId" type="password" name="newPassword" class="form-control filter-control" minlength="8" maxlength="256" placeholder="Optional new password (min 8 chars)" />
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-muted small" for="teachers-email-address-@t.TeacherId">Email Address</label>
-                                <input id="teachers-email-address-@t.TeacherId" type="email" name="Email" class="form-control filter-control" value="@t.Email" />
+                                <input id="teachers-email-address-@t.TeacherId" type="email" name="Email" class="form-control filter-control" value="@t.Email" maxlength="100" />
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-muted small" for="teachers-contact-number-@t.TeacherId">Contact Number</label>
-                                <input id="teachers-contact-number-@t.TeacherId" type="text" name="ContactNumber" class="form-control filter-control" value="@t.ContactNumber" />
+                                <input id="teachers-contact-number-@t.TeacherId" type="text" name="ContactNumber" class="form-control filter-control" value="@t.ContactNumber" maxlength="50" pattern="[0-9+\-\s\(\).]*[0-9][0-9+\-\s\(\).]*" title="Digits, spaces, +, -, parentheses, or dots (at least one digit)" />
                             </div>
                         </div>
                         @* Active or inactive is not edited here; the row's
