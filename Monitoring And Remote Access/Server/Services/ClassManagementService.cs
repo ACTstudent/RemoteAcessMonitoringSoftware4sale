@@ -864,9 +864,25 @@ public sealed class ClassManagementService : IClassManagementService
         int? currentClassId,
         int? currentTeacherId = null)
     {
-        if (string.IsNullOrWhiteSpace(input.ClassName))
+        if (!InputValidation.TryValidateRequiredText(input.ClassName, "Class name", InputValidation.NameMaxLength, out _, out var classError))
         {
-            return ClassOperationResult.Fail("Class name is required.");
+            return ClassOperationResult.Fail(classError);
+        }
+        if (!InputValidation.TryValidateOptionalText(input.Section, "Section", InputValidation.SectionMaxLength, out _, out var sectionError))
+        {
+            return ClassOperationResult.Fail(sectionError);
+        }
+        if (!InputValidation.TryValidateOptionalText(input.Subject, "Subject", InputValidation.NameMaxLength, out _, out var subjectError))
+        {
+            return ClassOperationResult.Fail(subjectError);
+        }
+        if (!InputValidation.TryValidateOptionalText(input.GradeLevel, "Grade level", InputValidation.SectionMaxLength, out _, out var gradeError))
+        {
+            return ClassOperationResult.Fail(gradeError);
+        }
+        if (!InputValidation.TryValidateOptionalText(input.Schedule, "Schedule", InputValidation.NameMaxLength, out _, out var scheduleError))
+        {
+            return ClassOperationResult.Fail(scheduleError);
         }
 
         var teacherId = isAdmin ? input.TeacherId : actorTeacherId ?? currentTeacherId;
@@ -920,29 +936,42 @@ public sealed class ClassManagementService : IClassManagementService
     private async Task<ClassOperationResult> ValidateStudentInputAsync(NewStudentInput input)
     {
         var name = NormalizeName(input);
-        if (string.IsNullOrWhiteSpace(name.First) || string.IsNullOrWhiteSpace(name.Last))
+        if (!InputValidation.TryValidateRequiredText(name.First, "First name", InputValidation.NameMaxLength, out _, out _) ||
+            !InputValidation.TryValidateRequiredText(name.Last, "Last name", InputValidation.NameMaxLength, out _, out _))
         {
-            return ClassOperationResult.Fail("Each student needs a first name and last name.");
+            return ClassOperationResult.Fail($"Each student needs a valid first name and last name (up to {InputValidation.NameMaxLength} characters).");
         }
         // Matches the eight character minimum enforced when an account changes its
         // own password; creating accounts weaker than they can later be changed to
         // left every new student below the policy.
 
-        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Trim().Length < 8)
+        if (!InputValidation.TryValidatePassword(input.Password, InputValidation.AccountPasswordMinLength, "each student", out _, out var passwordError))
         {
-            return ClassOperationResult.Fail("Each student password must be at least 8 characters.");
+            return ClassOperationResult.Fail(passwordError);
         }
 
-        if (!string.IsNullOrWhiteSpace(input.Username) &&
-            await LoginIdentifierInUseAsync(input.Username))
+        if (!string.IsNullOrWhiteSpace(input.Username))
         {
-            return ClassOperationResult.Fail($"The username '{input.Username.Trim()}' is already in use.");
+            if (!InputValidation.TryValidateUsername(input.Username, out var validUsername, out var usernameError))
+            {
+                return ClassOperationResult.Fail(usernameError);
+            }
+            if (await LoginIdentifierInUseAsync(validUsername))
+            {
+                return ClassOperationResult.Fail($"The username '{validUsername}' is already in use.");
+            }
         }
 
-        if (!string.IsNullOrWhiteSpace(input.StudentNumber) &&
-            await LoginIdentifierInUseAsync(input.StudentNumber))
+        if (!string.IsNullOrWhiteSpace(input.StudentNumber))
         {
-            return ClassOperationResult.Fail($"The student number '{input.StudentNumber.Trim()}' is already in use.");
+            if (!InputValidation.TryValidateStudentNumber(input.StudentNumber, out var validStudentNumber, out var studentNumberError))
+            {
+                return ClassOperationResult.Fail(studentNumberError);
+            }
+            if (await LoginIdentifierInUseAsync(validStudentNumber))
+            {
+                return ClassOperationResult.Fail($"The student number '{validStudentNumber}' is already in use.");
+            }
         }
 
         return ClassOperationResult.Ok();

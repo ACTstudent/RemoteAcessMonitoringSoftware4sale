@@ -244,7 +244,12 @@ public class AuthenticationService : IAuthenticationService
             }
         }
 
-        if (setPasswordHash == null || string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8 ||
+        var minLength = userType == "Admin"
+            ? InputValidation.AdminPasswordMinLength
+            : InputValidation.AccountPasswordMinLength;
+        if (setPasswordHash == null || string.IsNullOrWhiteSpace(newPassword) ||
+            newPassword.Length < minLength || newPassword.Length > InputValidation.PasswordMaxLength ||
+            InputValidation.ContainsControlChars(newPassword) ||
             !VerifyPassword(passwordHash ?? string.Empty, currentPassword))
         {
             await AuditAsync(userType, accountId, "PasswordChangeFailed", "Password change rejected after credential validation.", ipAddress);
