@@ -3,7 +3,7 @@
 CAMS is a local-first classroom monitoring and computer laboratory management system for Windows networks. It combines an ASP.NET Core server, authenticated browser portals, a Windows student client, SignalR monitoring and control, and a local SQLite database. CAMS is designed for supervised classroom use on a trusted private LAN; it does not require a CAMS cloud service.
 
 [![Build Status](https://github.com/ACTstudent/RemoteAcessMonitoringSoftware4sale/actions/workflows/ci-full.yml/badge.svg)](https://github.com/ACTstudent/RemoteAcessMonitoringSoftware4sale/actions/workflows/ci-full.yml)
-[![Release](https://img.shields.io/badge/Release-v2.20.5-emerald.svg)](https://github.com/ACTstudent/RemoteAcessMonitoringSoftware4sale/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.20.6-emerald.svg)](https://github.com/ACTstudent/RemoteAcessMonitoringSoftware4sale/releases/latest)
 [![.NET](https://img.shields.io/badge/.NET-8.0-blueviolet)](https://dotnet.microsoft.com/download/dotnet/8.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -78,7 +78,7 @@ The canonical script tests and builds the solution, publishes self-contained cli
 ## Release And GitHub Pages Flow
 
 - A push to `main` that changes `portal/**` (or a manual dispatch) is configured to deploy the static public portal through `.github/workflows/pages.yml`; confirm the workflow and expected Pages URL after repository Pages is enabled.
-- A `vMAJOR.MINOR.PATCH` tag, or manual release dispatch with that tag, runs `.github/workflows/release.yml` on Windows.
+- Pushing a new `version.json` on `main`, pushing a `vMAJOR.MINOR.PATCH` tag, or manually dispatching the workflow runs `.github/workflows/release.yml` on Windows.
 - The release workflow rejects a tag that does not match `version.json`, runs the canonical build and validation, and publishes both installers, both checksum files, and `release-manifest.json` to GitHub Releases.
 - The public site links to public release assets. Deployment-specific `CAMS-Server-Root.cer` files and offline bundles remain available only from each authenticated local Deployment Hub.
 
@@ -108,7 +108,7 @@ The ones reached for most often:
 - [CAMS Guide](CAMS-Guide.md) — the product and its three roles
 - [Deployment Guide](DEPLOYMENT.md) — trust bootstrap, offline bundle, validation
 - [Diagrams](DIAGRAMS/README.md) — use case, class model and both ERDs, generated from the source
-- [Running the tests](docs/README.md#running-the-tests) — one command for all 506
+- [Running the tests](docs/README.md#running-the-tests) — one command for all 783
 - [Improvement progress](docs/improvements/PROGRESS.md) — what is done, what is blocked
 
 ## License

@@ -2,6 +2,9 @@ name: Build & Release Installers
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "version.json"
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -17,6 +20,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -31,8 +36,11 @@ jobs:
         run: |
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
             $tag = '${{ github.event.inputs.tag }}'
-          } else {
+          } elseif ('${{ github.ref_type }}' -eq 'tag') {
             $tag = '${{ github.ref_name }}'
+          } else {
+            $metadataVersion = [string](Get-Content -LiteralPath version.json -Raw | ConvertFrom-Json).version
+            $tag = "v$metadataVersion"
           }
           if ($tag -notmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
             throw "Release tag '$tag' must have the form v2.8.0."
@@ -42,17 +50,29 @@ jobs:
           if ($metadataVersion -ne $version) {
             throw "Release tag version $version does not match version.json $metadataVersion."
           }
+          $shouldRelease = 'true'
+          if ('${{ github.event_name }}' -eq 'push' -and '${{ github.ref_type }}' -ne 'tag') {
+            git rev-parse -q --verify "refs/tags/$tag" | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Tag $tag already exists; skipping automatic release."
+              $shouldRelease = 'false'
+            }
+          }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
+          "should_release=$shouldRelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
 
       - name: Run canonical build and installer validation
+        if: steps.version.outputs.should_release == 'true'
         shell: powershell
         run: .\build-everything.ps1
 
       - name: Create GitHub Release
+        if: steps.version.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: CAMS ${{ steps.version.outputs.tag }}
           draft: false
           prerelease: false
