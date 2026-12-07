@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "version.json"
+      - ".github/workflows/release.yml"
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -53,7 +54,9 @@ jobs:
           $shouldRelease = 'true'
           if ('${{ github.event_name }}' -eq 'push' -and '${{ github.ref_type }}' -ne 'tag') {
             git rev-parse -q --verify "refs/tags/$tag" | Out-Null
-            if ($LASTEXITCODE -eq 0) {
+            $tagExists = ($LASTEXITCODE -eq 0)
+            $global:LASTEXITCODE = 0
+            if ($tagExists) {
               Write-Host "Tag $tag already exists; skipping automatic release."
               $shouldRelease = 'false'
             }
